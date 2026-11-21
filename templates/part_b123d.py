@@ -7,6 +7,7 @@ import os, sys
 from build123d import *
 from b123d_checks import assert_solid, overlap_volume, min_distance   # forge/lib is on PYTHONPATH under `forge run`
 import fit   # the one clearance table for YOUR printer: never hard-code 0.3 / 3.4 / 0.15
+from finish import bed_chamfer   # the house helper for bed-side edges (outer ring AND hole rims)
 
 # ---------------- PARAMETERS (mm). Every number in the model derives from these. -------------
 LENGTH      = 80.0   # X
@@ -25,7 +26,6 @@ EPS         = 0.01   # cutter overshoot so booleans never leave coplanar skins
 def body() -> Part:
     b = Box(LENGTH, WIDTH, HEIGHT, align=(Align.CENTER, Align.CENTER, Align.MIN))
     b = fillet(b.edges().filter_by(Axis.Z), CORNER_R)                      # fillet before cutting
-    b = chamfer(b.edges().filter_by_position(Axis.Z, -EPS, EPS), BOTTOM_CH)  # bottom edges only
     return b
 
 def cavity() -> Part:
@@ -48,6 +48,7 @@ def build() -> Part:
     v1 = p.volume
     p = p - screw_holes()
     assert p.volume < v1, "screw holes did nothing"
+    p, _ = bed_chamfer(p, max(BOTTOM_CH, fit.get("bed_chamfer")))   # last: bed chamfer on the outer ring AND the screw-hole rims (chamfer, not fillet)
     return p
 
 # ---------------- SELF-CHECKS (numbers, not looks) -------------------------------------------

@@ -7,6 +7,7 @@
   forge make holder (--outline outline.json | --dims WxDxH) [--mount screws|tape|desk] [--depth 20]
   forge make stand [--device "iPhone Air" | --dims WxT] [--angle 65] [--case 2] [--cable]
   forge make lithophane photo.jpg [--width 100] [--frame]
+  (every part gets a 0.4 mm bed chamfer + soft top edges by default; --no-finish = the raw v2.5.0 geometry)
   forge make devices                        (list the device library: knowledge/devices.json)
 Boxes are checked like mechanisms: a slide lid must slide all the way out clear AND jam if you try to lift it.
 Output: ./mold3d/make/<thing>/ with STLs already in their PRINT pose + a one-line recipe.
@@ -18,6 +19,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)
 import forge_env
 import fit
+import finish
 FORGE = os.path.dirname(HERE)
 OUT = os.path.join(forge_env.OUT, "make")
 DEV = os.path.join(FORGE, "knowledge", "devices.json")
@@ -56,6 +58,58 @@ def ov(a, b):
     return r.volume if r is not None else 0.0
 
 
+# ------------------------------------------------------------------ finish (clean edges, on by default)
+FINISH = True
+_REC = {}
+
+
+def _rec_reset():
+    _REC.clear(); _REC.update({"bed_chamfer_mm": 0, "method": "brep", "softened": [], "notes": []})
+
+
+def _bc(part, top=False, name="part"):
+    """bed chamfer (finish.bed_chamfer). top=True: the bed face is the part's TOP face (a press lid prints plate-down)."""
+    if not FINISH:
+        return part
+    if top:
+        zt = part.bounding_box().max.Z
+        flip = Pos(0, 0, zt) * Rot(180, 0, 0)
+        p, i = finish.bed_chamfer(flip * part)
+        if i["method"] == "brep":
+            p = flip * p
+    else:
+        p, i = finish.bed_chamfer(part)
+    if i["method"] != "brep":                                     # a Manifold or nothing: keep the exact b-rep part, say so
+        _REC["method"] = "skipped"; _REC["notes"].append(f"{name}: bed chamfer skipped ({i['why']})")
+        return part
+    _REC["bed_chamfer_mm"] = i["bed_chamfer_mm"]
+    if i["why"]:
+        _REC["notes"].append(f"{name}: {i['why']}")
+    return p
+
+
+def _soft(part, name="top", r=None):
+    if not FINISH:
+        return part
+    p, i = finish.soften(part, r or finish.SOFTEN)
+    if i["method"] == "brep":
+        _REC["softened"].append(name)
+        return p
+    _REC["notes"].append(f"{name}: top edges left sharp ({i['why']})")
+    return part
+
+
+def _finish_info():
+    return dict(_REC) if FINISH else {"bed_chamfer_mm": 0, "method": "off", "softened": [], "notes": []}
+
+
+def _phrase(recipe):
+    if not FINISH or not _REC.get("bed_chamfer_mm"):
+        return recipe
+    s = f"{_REC['bed_chamfer_mm']:g} mm bed chamfer (stops elephant foot)" + ("; top edges rounded" if _REC["softened"] else "")
+    return f"{recipe}; {s}"
+
+
 def save(name, parts, recipe, info=None, pieces=None):
     d = os.path.join(OUT, name); os.makedirs(d, exist_ok=True)
     files, steps = [], []
@@ -67,6 +121,8 @@ def save(name, parts, recipe, info=None, pieces=None):
             except Exception as e:
                 print(f"make: could not write {k}.step ({e})", file=sys.stderr)
     info = info or {}
+    if name.startswith(("box", "keychain", "sign", "holder", "stand")):
+        info["finish"] = _finish_info(); recipe = _phrase(recipe)
     if pieces is None:
         pieces = [{"name": k, "parts": [[k, k, 1]]} for k in parts if k != "assembled"]
     for pc in pieces:
@@ -79,19 +135,20 @@ def save(name, parts, recipe, info=None, pieces=None):
 
 # ------------------------------------------------------------------ box
 def box(W, D, H, lid="slide", divs="1x1", label="", snap=False, r=3.0, wall=WALL, floor=2.0):
+    _rec_reset()
     ow, od = W + 2 * wall, D + 2 * wall
     if lid == "slide":
         gl, lt, gd = fit.get("slide_gap"), 1.8, 1.4               # gap, lid thickness, groove depth into the wall
         top_band = lt + 2 * gl + 1.6                              # wall above the groove keeps the lid in
         oh = floor + H + top_band
-        body = extrude(RectangleRounded(ow, od, r), oh)
+        body = _soft(_bc(extrude(RectangleRounded(ow, od, r), oh), name="box"), "box rim")   # simple prism first: robust; cuts come after
         body -= Pos(0, 0, floor) * extrude(RectangleRounded(W, D, max(0.5, r - wall)), oh)
         gz = floor + H                                            # groove bottom
         groove = Pos(0, wall / 2 + 0.01, gz + lt / 2 + gl) * Box(W + 2 * gd, D + wall + 0.02, lt + 2 * gl)
         body -= groove
         body -= Pos(0, -od / 2 + wall / 2, gz + (oh - gz) / 2 + 0.01) * Box(W + 2 * gd, wall + 0.2, oh - gz + 0.02)   # open front
         lid_w, lid_d = W + 2 * gd - 2 * gl, D + wall - gl
-        lid_s = Pos(0, -wall / 2 + gl / 2, 0) * extrude(RectangleRounded(lid_w, lid_d, 1.0), lt)
+        lid_s = Pos(0, -wall / 2 + gl / 2, 0) * _bc(extrude(RectangleRounded(lid_w, lid_d, 1.0), lt), name="lid")
         lid_s -= Pos(0, -lid_d / 2 + 8, lt) * Cylinder(6, 1.4, align=(Align.CENTER, Align.CENTER, Align.CENTER))   # thumb dimple
         if label:
             lid_s += Pos(0, 4, lt) * extrude(T(label, min(14, lid_w / max(3, len(label)) * 1.4)), 0.8)
@@ -100,10 +157,10 @@ def box(W, D, H, lid="slide", divs="1x1", label="", snap=False, r=3.0, wall=WALL
     else:                                                         # press-on lid with a lip
         g = fit.get("snug_fit")
         oh = floor + H
-        body = extrude(RectangleRounded(ow, od, r), oh)
+        body = _soft(_bc(extrude(RectangleRounded(ow, od, r), oh), name="box"), "box rim")
         body -= Pos(0, 0, floor) * extrude(RectangleRounded(W, D, max(0.5, r - wall)), oh)
         lip_h, lt = 5.0, 2.4
-        lid_s = extrude(RectangleRounded(ow, od, r), lt)
+        lid_s = _bc(extrude(RectangleRounded(ow, od, r), lt), top=True, name="lid")     # its top face is the bed face once flipped
         lip = extrude(RectangleRounded(W - 2 * g, D - 2 * g, max(0.5, r - wall - g)), lip_h) - \
             extrude(RectangleRounded(W - 2 * g - 2 * WALL, D - 2 * g - 2 * WALL, max(0.3, r - 2 * wall)), lip_h)
         lid_s += Pos(0, 0, -lip_h) * lip
@@ -178,8 +235,10 @@ def keychain(text, size=12.0, hole=4.5, plate_t=3.0, text_h=1.4, margin=3.0, col
     bb = plate2d.bounding_box()
     ring_c = (bb.min.X - hole / 2 - 0.6, (bb.min.Y + bb.max.Y) / 2)
     ring = Pos(*ring_c) * Circle(hole / 2 + 3.0)
+    _rec_reset()
     base = extrude(plate2d + ring, plate_t)
     base -= Pos(*ring_c, 0) * Cylinder(hole / 2, plate_t * 3, align=(Align.CENTER, Align.CENTER, Align.CENTER))
+    base = _soft(_bc(base, name="plate"), "plate top")             # before the text is added: the text never touches the rounding
     raised = Pos(0, 0, plate_t) * extrude(sk, text_h)
     name = f"keychain_{''.join(c for c in text if c.isalnum())[:16]}"
     if colors == 2:
@@ -195,6 +254,7 @@ def keychain(text, size=12.0, hole=4.5, plate_t=3.0, text_h=1.4, margin=3.0, col
 
 
 def sign(text, w=140.0, h=40.0, holes=2, border=True, t=3.0, colors=1):
+    _rec_reset()
     p = extrude(RectangleRounded(w, h, 4), t)
     raised = None
     if border:
@@ -207,6 +267,7 @@ def sign(text, w=140.0, h=40.0, holes=2, border=True, t=3.0, colors=1):
             x = sx * (w / 2 - 9)
             p -= Pos(x, 0, 0) * Cylinder(1.9, 3 * t, align=(Align.CENTER, Align.CENTER, Align.CENTER))
             p -= Pos(x, 0, t - 1.8) * Cone(1.9, 3.8, 1.8, align=(Align.CENTER, Align.CENTER, Align.MIN))   # countersink (#6 / M3.5)
+    p = _soft(_bc(p, name="plate"), "plate top")
     name = f"sign_{''.join(c for c in text if c.isalnum())[:16]}"
     if colors == 2:
         return _two_colour(name, p, raised, "flat, no supports; #6 or M3.5 countersunk screws; text and border print on filament slot 2 (no pause needed)",
@@ -218,6 +279,7 @@ def sign(text, w=140.0, h=40.0, holes=2, border=True, t=3.0, colors=1):
 
 # ------------------------------------------------------------------ holder / stand
 def holder(outline=None, dims=None, mount="screws", depth=None, wall=2.4):
+    _rec_reset()
     g = fit.get("loose_fit")
     if outline:
         o = json.load(open(outline))
@@ -231,11 +293,13 @@ def holder(outline=None, dims=None, mount="screws", depth=None, wall=2.4):
     outer = offset(obj, g + wall, kind=Kind.ARC)
     floor = 2.4
     hold = extrude(outer, floor + depth) - Pos(0, 0, floor) * extrude(pocket, depth + 1)
+    hold = _soft(hold, "holder rim")
     bb = hold.bounding_box()
     hold -= Pos(0, bb.min.Y, floor + depth) * Box(min(24, bb.size.X * 0.4), 4 * wall, depth * 1.2, align=(Align.CENTER, Align.CENTER, Align.CENTER))  # thumb slot
     if mount == "screws":
         plate = Pos(0, bb.max.Y + 1.5, 0) * Box(bb.size.X + 16, 3.0, floor + depth + 18, align=(Align.CENTER, Align.MIN, Align.MIN))
         hold += plate
+        hold = _bc(hold, name="holder")
         for sx in (-1, 1):
             x = sx * (bb.size.X / 2 + 3.5)
             z = floor + depth + 9
@@ -244,8 +308,10 @@ def holder(outline=None, dims=None, mount="screws", depth=None, wall=2.4):
             hold -= hole; hold -= cs
         recipe = "print floor-down as modeled (back plate stands vertical), no supports; 2 countersunk screws into the wall"
     elif mount == "tape":
+        hold = _bc(hold, name="holder")
         recipe = "floor-down, no supports; stick a 3M strip on the flat bottom"
     else:
+        hold = _bc(hold, name="holder")
         hold += Pos(0, 0, 0) * extrude(offset(outer, 8, kind=Kind.ARC), 2.4) if False else Box(0.001, 0.001, 0.001)
         recipe = "floor-down, no supports"
     return save(f"holder_{mount}", {"holder": hold}, recipe, {"pocket_gap_mm": g, "depth_mm": depth})
@@ -257,7 +323,7 @@ def devices():
     return json.load(open(DEV))
 
 
-def stand(device=None, dims=None, angle=65.0, case=2.0, cable=True):
+def _stand_dims(device, dims):
     if device:
         devs = devices()
         low = {k.lower(): k for k in devs}
@@ -266,9 +332,80 @@ def stand(device=None, dims=None, angle=65.0, case=2.0, cable=True):
             close = difflib.get_close_matches(device, list(devs), n=3, cutoff=0.4)
             hint = f" Did you mean: {', '.join(close)}?" if close else ""
             raise SystemExit(f"unknown device {device!r}.{hint} known: {', '.join(devs)}. Add one: forge make devices add NAME WxHxT")
-        w, t = d["w"], d["t"]
-    else:
-        w, t = parse_dims(dims, 2)
+        return d["w"], d["t"]
+    return parse_dims(dims, 2)
+
+
+def stand(device=None, dims=None, angle=65.0, case=2.0, cable=True):
+    w, t = _stand_dims(device, dims)
+    if not FINISH:
+        return _stand_v1(device, dims, angle, case, cable, w, t)
+    _rec_reset()
+    slot = t + 2 * case + 1.0                                     # case on both faces + 1 mm play
+    W = max(60.0, w * 0.75)
+    base_d, base_t = 85.0, 5.0
+    back_len, back_t = 95.0, 5.0
+    lip_w, lip_h = 4.0, 9.0
+    a = math.radians(angle)
+    ux, uz = math.cos(a), math.sin(a)                             # direction up the back support (y, z)
+    yf = -base_d / 2 + 6 - lip_w / 2                              # lip front face
+    yl = yf + lip_w                                               # lip back face = slot front
+    y0 = yl + slot                                                # support front face meets the base top here
+    # support: front face from (y0, base_t) along u, thickness back_t along the normal (ux_n = sin a, -cos a)
+    nx, nz = uz, -ux
+    f0, f1 = (y0, base_t), (y0 + back_len * ux, base_t + back_len * uz)
+    k1 = (f1[0] + back_t * nx, f1[1] + back_t * nz)               # back face top
+    k0 = (f0[0] + back_t * nx, f0[1] + back_t * nz)               # back face bottom (below the base top: buried in the base)
+    # back face meets the base top (z = base_t)
+    tb = (base_t - k0[1]) / uz
+    bf = (k0[0] + tb * ux, base_t)
+    # filled brace under the back face: up the face 42 mm, down to the base 24 mm further back
+    p2 = (bf[0] + 42 * ux, base_t + 42 * uz)
+    p3 = (min(base_d / 2 - 6, p2[0] + 24), base_t)
+    pts = [(-base_d / 2, 0), (base_d / 2, 0), (base_d / 2, base_t), p3, p2, k1, f1, (y0, base_t),
+           (yl, base_t), (yl, base_t + lip_h), (yf, base_t + lip_h), (yf, base_t), (-base_d / 2, base_t)]
+    # a section is a polygon in the YZ plane: local x = world Y, local y = world Z, extruded both ways along X
+    prof = Plane.YZ * Polygon(*pts, align=None)
+    s = extrude(prof, W / 2, both=True)
+    # round the profile corners: 2 mm convex, 0.8 mm in the slot floor (the phone still seats), 1 mm other concave
+    def at(y, z, tol=0.05):
+        return s.edges().filter_by(Axis.X).filter_by_position(Axis.Y, y - tol, y + tol).filter_by_position(Axis.Z, z - tol, z + tol)
+    def rounded(part, edges, r, name):
+        if not len(edges):
+            return part
+        try:
+            return fillet(edges, r)
+        except Exception as e:
+            _REC["notes"].append(f"stand {name}: not rounded ({str(e)[:60]})")
+            return part
+    groups = [(0.8, [(y0, base_t), (yl, base_t)], "slot floor"),
+              (1.0, [p3, p2, (yf, base_t)], "concave"),
+              (min(2.0, lip_w / 2 - 0.2), [(yl, base_t + lip_h), (yf, base_t + lip_h)], "lip top"),
+              (2.0, [k1, f1, (base_d / 2, base_t), (-base_d / 2, base_t)], "outer corners")]
+    for r, ps, nm in groups:
+        s0 = s
+        edges = ShapeList([e for (y, z) in ps for e in s.edges().filter_by(Axis.X).filter_by_position(Axis.Y, y - 0.05, y + 0.05).filter_by_position(Axis.Z, z - 0.05, z + 0.05)])
+        s = rounded(s, edges, r, nm)
+    if cable:                                                     # 12 mm channel through the lip, rounded ends
+        s -= Pos(0, (yf + yl) / 2, base_t + 2) * extrude(SlotOverall(12, 7), 20)
+    s = _bc(s, name="stand")
+    # soft side edges: the outline of both end faces (not the bed edges) at 0.8
+    try:
+        ends = s.faces().filter_by(Axis.X)
+        zmin = s.bounding_box().min.Z
+        es = ShapeList([e for f in ends for e in f.outer_wire().edges() if e.bounding_box().max.Z > zmin + 0.6 or e.bounding_box().min.Z > zmin + 0.6])
+        if len(es):
+            s = fillet(es, finish.SOFTEN)
+            _REC["softened"].append("stand sides")
+    except Exception as e:
+        _REC["notes"].append(f"stand sides: left sharp ({str(e)[:60]})")
+    return save(f"stand_{(device or 'custom').replace(' ', '')}_{int(angle)}deg", {"stand": s},
+                "as modeled, no supports (support leans <= 45 deg past vertical); PLA+",
+                {"slot_mm": round(slot, 2), "angle_deg": angle, "device": device or dims})
+
+
+def _stand_v1(device, dims, angle, case, cable, w, t):
+    """the v2.5.0 geometry (three slabs), kept for --no-finish"""
     slot = t + 2 * case + 1.0                                     # case on both faces + 1 mm play
     W = max(60.0, w * 0.75)
     base_d, base_t = 85.0, 5.0
@@ -340,6 +477,7 @@ def main():
     ap.add_argument("--outline"); ap.add_argument("--dims"); ap.add_argument("--mount", default="screws")
     ap.add_argument("--depth", type=float); ap.add_argument("--device"); ap.add_argument("--angle", type=float, default=65.0)
     ap.add_argument("--case", type=float, default=2.0); ap.add_argument("--no-cable", action="store_true")
+    ap.add_argument("--no-finish", action="store_true", help="raw geometry: no bed chamfer, no rounded edges (v2.5.0)")
     ap.add_argument("--width", type=float, default=100.0); ap.add_argument("--frame", action="store_true")
     a = ap.parse_args()
     usage = {"box": "forge make box W D H [--lid slide|press]", "keychain": 'forge make keychain "TEXT"', "sign": 'forge make sign "TEXT"',
@@ -357,6 +495,8 @@ def main():
         ap.exit(2, f'forge make {a.what} needs the text, e.g. forge make {a.what} "MARK"\n')
     if a.what == "lithophane" and (not a.args or not os.path.isfile(a.args[0])):
         ap.exit(2, "forge make lithophane needs a photo, e.g. forge make lithophane me.jpg\n")
+    global FINISH
+    FINISH = not a.no_finish
     try:
         if a.what == "box":
             W, D, H = (num(v) for v in a.args[:3]); box(W, D, H, a.lid, a.divs, a.label, a.snap, a.round)

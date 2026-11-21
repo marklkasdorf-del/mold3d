@@ -26,6 +26,8 @@ DEFAULTS = {
     "magnet_10x2_d": (10.4, "pocket diameter for 10x2 mm disc magnets (glue-in)", "[R] common FDM; tune with a test coupon"),
     "min_wall":   (2.0, "minimum wall for generated parts; 2.4 for structural", "[R] 0.4 nozzle = 5 perimeters; thinner reads as fragile"),
     "layer":      (0.20, "layer height of your profile (see knowledge/printer.json)", "[R] common default"),
+    "bed_chamfer": (0.40, "chamfer on bed-side edges, outside and holes (hides elephant foot)",
+                   "[R] 2 layers at 0.20; Prusa KB 'Modeling with 3D printing in mind' recommends a small bottom chamfer against elephant foot; print-tolerances.md line 54 uses 0.6-1.0 for hand-modeled parts"),
     "nozzle":     (0.40, "nozzle diameter", "[R] edit knowledge/printer.json"),
 }
 

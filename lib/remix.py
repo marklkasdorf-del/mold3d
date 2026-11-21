@@ -7,6 +7,7 @@
   forge remix in.stl thicken [--min 2.0]
   forge remix in.stl fit-head [--circ 547] [--pad 5]       (helmets / masks: scale the INSIDE to your head)
   forge remix in.stl flat [--cut 0.6]  |  mirror [--axis x]  |  scale (--factor F | --height H)
+  forge remix in.stl finish [--chamfer 0.4] [--force] [--no-png]   (bed chamfer: fixes elephant foot; <in>_finish.png = first layer before/after)
 Every op writes <in>_<op>.stl (or --out) and prints what changed (size, volume, genus) so it can be checked.
 
 text: letters follow curved surfaces exactly. Emboss = text prism n (model shifted +h along the face normal);
@@ -297,8 +298,86 @@ def op_scale(M, a):
     return M.scale([f, f, f]), {"factor": round(f, 4)}
 
 
+def _first_layer_png(before, after, path, c):
+    """800x800: first layer before (warm grey fill) vs after (orange outline), zoomed on the sharpest corner, 1 mm scale bar."""
+    from PIL import Image, ImageDraw, ImageFont
+    import quickview as qv
+    def polys(cs):
+        out = []
+        for p in cs.to_polygons():
+            P = np.asarray(p); a = 0.5 * float((P[:, 0] * np.roll(P[:, 1], -1) - np.roll(P[:, 0], -1) * P[:, 1]).sum())
+            out.append((P, a))
+        return out
+    pb, pa = polys(before), polys(after)
+    allp = np.concatenate([P for P, _ in pb]); lo, hi = allp.min(0), allp.max(0)
+    ext = float((hi - lo).max())
+    win = 30.0
+    if ext <= win:
+        ctr = (lo + hi) / 2; win = max(ext * 1.15, 8.0)
+    else:                                                          # the sharpest convex corner of the first-layer outline
+        best, ctr = -1.0, (lo + hi) / 2
+        for P, a in pb:
+            if a <= 0:
+                continue
+            v1 = P - np.roll(P, 1, axis=0); v2 = np.roll(P, -1, axis=0) - P
+            cr = v1[:, 0] * v2[:, 1] - v1[:, 1] * v2[:, 0]
+            ang = np.abs(np.arctan2(cr, (v1 * v2).sum(1)))
+            lens = np.minimum(np.linalg.norm(v1, axis=1), np.linalg.norm(v2, axis=1))
+            sc = np.where((cr > 0) & (lens > 0.5), ang, 0)
+            i = int(np.argmax(sc))
+            if sc[i] > best:
+                best, ctr = float(sc[i]), P[i] + (P.mean(0) - P[i]) / max(np.linalg.norm(P.mean(0) - P[i]), 1e-9) * win * 0.3   # the corner, nudged inward so it sits in the frame
+    S = 800; k = (S - 120) / win
+    def px(P):
+        return [(float(S / 2 + (x - ctr[0]) * k), float(S / 2 - (y - ctr[1]) * k)) for x, y in P]
+    img = Image.new("RGB", (S, S), qv.BG); dr = ImageDraw.Draw(img)
+    def fill(pl, col, line=None):
+        for P, a in sorted(pl, key=lambda t: -abs(t[1])):          # outers first, holes (negative area) punch back through
+            dr.polygon(px(P), fill=col if a > 0 else qv.BG, outline=line if a > 0 else None)
+    fill(pb, (214, 200, 178), (170, 156, 134))                     # before: warm grey fill (the rim that shows is what the chamfer takes off the first layer)
+    fill(pa, (240, 234, 222))                                      # after: lighter inside, orange outline
+    for P, a in pa:
+        q = px(P); dr.line(q + [q[0]], fill=qv.SLOT[2], width=3, joint="curve")
+    try:
+        f = ImageFont.load_default(size=22)
+    except Exception:
+        f = ImageFont.load_default()
+    dr.text((24, 20), "first layer: before (grey) / after (orange)", fill=qv.INK, font=f)
+    dr.text((24, 50), f"bed chamfer {c:g} mm, {win:.0f} mm window", fill=qv.INK, font=f)
+    x0, y0 = 24, S - 40
+    dr.line([(x0, y0), (x0 + k, y0)], fill=qv.INK, width=4); dr.line([(x0, y0 - 8), (x0, y0 + 8)], fill=qv.INK, width=3)
+    dr.line([(x0 + k, y0 - 8), (x0 + k, y0 + 8)], fill=qv.INK, width=3); dr.text((x0 + k + 12, y0 - 12), "1 mm", fill=qv.INK, font=f)
+    os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
+    img.save(path)
+    return path
+
+
+def op_finish(M, a):
+    import finish
+    c = a.chamfer if a.chamfer is not None else fit.get("bed_chamfer")
+    has, inset = finish.has_bed_chamfer(M, c)
+    if has and not a.force:
+        return None, {"changed": False, "chamfer_mm": c, "first_layer_inset_mm": inset,
+                      "summary": f"already has a bed chamfer (first layer {inset:g} mm inside the outline); nothing changed"}
+    try:
+        out, i = finish.mesh_bed_chamfer(M, c)
+    except ValueError as e:
+        print(f"forge remix finish: {e}", file=sys.stderr); sys.exit(2)
+    before, after = finish.first_layer(M), finish.first_layer(out)
+    inset = finish.inset_measured(M, out)
+    hw = finish.holes_wider(before, after)
+    info = {"changed": True, "chamfer_mm": c, "first_layer_inset_mm": inset, "holes_wider_mm": hw,
+            "thin_spots_kept": i["thin_spots_kept"], "volume_removed_mm3": i["volume_removed_mm3"]}
+    info["summary"] = (f"bed chamfer {c:g} mm: first layer {inset:.2f} mm inside the outline all round, holes {hw:.1f} mm wider at the bed, "
+                       f"{i['thin_spots_kept']} thin spot{'s' if i['thin_spots_kept'] != 1 else ''} kept as is, {i['volume_removed_mm3']:.1f} mm\u00b3 removed")
+    if a.png:
+        dst = a.out or os.path.splitext(a.model)[0] + "_finish.stl"
+        info["png"] = _first_layer_png(before, after, os.path.splitext(dst)[0] + ".png", c)
+    return out, info
+
+
 OPS = {"text": op_text, "keychain": op_keychain, "magnets": op_magnets, "thicken": op_thicken, "fit-head": op_fit_head,
-       "flat": op_flat, "mirror": op_mirror, "scale": op_scale}
+       "flat": op_flat, "mirror": op_mirror, "scale": op_scale, "finish": op_finish}
 
 
 def main():
@@ -313,6 +392,9 @@ def main():
     ap.add_argument("--head-h", type=float, default=225.0)
     ap.add_argument("--cut", type=float, default=0.6); ap.add_argument("--axis", default="x")
     ap.add_argument("--factor", type=float, default=1.0)
+    ap.add_argument("--chamfer", type=float, default=None, help="finish: bed chamfer in mm (default: fit.json bed_chamfer, 0.4)")
+    ap.add_argument("--force", action="store_true", help="finish: chamfer even if the model already has one")
+    ap.add_argument("--png", action=argparse.BooleanOptionalAction, default=True, help="finish: write <in>_finish.png (first layer before/after)")
     ap.add_argument("--rot", type=float, default=0.0, help="text rotation about the face normal (deg)")
     ap.add_argument("--auto", action="store_true", help="text: auto-place on the widest flat spot even if the centre hits")
     a = ap.parse_args()
@@ -322,6 +404,8 @@ def main():
         a.height = 0.8 if a.op == "text" else None
     M = load(a.model)
     out, info = OPS[a.op](M, a)
+    if out is None:                                               # finish: already chamfered, write nothing
+        print(json.dumps(info, indent=1)); return
     dst = a.out or os.path.splitext(a.model)[0] + f"_{a.op}.stl"
     os.makedirs(os.path.dirname(os.path.abspath(dst)), exist_ok=True)
     mk.save(out, dst)
