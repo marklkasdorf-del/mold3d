@@ -181,6 +181,17 @@ def _quick(dst, name, meshes=None, stl=None):
     return dst
 
 
+def write_card(out_dir, name, rep, files, notes, meshes=None, stl=None):
+    """card.png: the phone card (Studio View). Never fatal: any failure is a note."""
+    try:
+        import quickview, trimesh
+        if meshes is None:
+            meshes = [(trimesh.load(stl, force="mesh"), quickview.SLOT[1])]
+        files["card"] = quickview.card(meshes, os.path.join(out_dir, "card.png"), name, rep.get("bbox_mm"), info=rep)
+    except Exception as e:
+        notes.append(f"card.png is off ({type(e).__name__}). Everything else works.")
+
+
 def find_preview(out_dir, stl, allow_render, meshes=None, name=None):
     dst = os.path.join(out_dir, "preview.png")
     if os.path.exists(dst) and os.path.getmtime(dst) >= os.path.getmtime(stl):
@@ -343,6 +354,8 @@ def gather_pieces(a, out_dir, mk):
         notes.append(why)
     rep["files"] = files
     apply_gcode(rep, out_dir, [os.path.join(sub, pc["name"] + ".stl") for pc in pieces])
+    if not a.no_preview:
+        write_card(out_dir, name, rep, files, notes, meshes=laid)
     if steps:
         rep["files"]["step"] = steps[0] if len(steps) == 1 else ", ".join(os.path.basename(x) for x in steps)
     if notes:
@@ -403,6 +416,8 @@ def gather(a):
         notes.append(why)
     rep["files"] = files
     apply_gcode(rep, out_dir, [stl])
+    if not a.no_preview:
+        write_card(out_dir, name, rep, files, notes, stl=stl)
     if notes:
         rep["notes"] = notes
     pre = _suffix(out_dir, stl)

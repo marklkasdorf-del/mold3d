@@ -190,9 +190,9 @@ def _doctor_body():
     chk("Hunyuan3D-2 source checkout (lib/text3d/Hunyuan3D-2)", os.path.isdir(hy), "git clone https://github.com/Tencent-Hunyuan/Hunyuan3D-2 lib/text3d/Hunyuan3D-2   (only for `forge text3d`)", required=False)
     chk("ffmpeg (showcase videos)", shutil.which("ffmpeg"), "install ffmpeg", required=False,
         off="Showcase videos are off (ffmpeg isn't installed). Everything else works.")
-    chk("slicer hook (printer.json slicer_cmd / FORGE_SLICER_CMD)", bool(os.environ.get("FORGE_SLICER_CMD") or pr.get("slicer_cmd")),
-        "set slicer_cmd in knowledge/printer.json (or FORGE_SLICER_CMD)", required=False,
-        off="Print time and grams are off (no slicer hook set). Everything else works; slice the file in your slicer.")
+    _sl = printer.slicer()
+    print("  [info] slicer:", (f"{_sl.get('app') or 'slicer'} on {_sl.get('host') or 'this machine'} (forge gcode gives print time, grams and a gcode file)" if _sl and _sl.get("bin")
+          else "none set up. Print time and grams are off; everything else works (see reference/gcode.md)"))
     fj = os.path.join(FORGE, "knowledge", "fit.json")
     print("  [info] fit.json:", "calibrated" if os.path.exists(fj) else "NOT calibrated yet -> print the Fit Card (forge mech build fitcard)")
     print("\n" + ("all required dependencies present" if ok else "some required dependencies missing (see fixes above)"))
@@ -291,7 +291,7 @@ def cmd_heat(rest):
 # Every sub-script runs with cwd=lib/, so a path the user typed relative to THEIR folder must be made absolute first.
 FILE_EXT = (".stl", ".3mf", ".step", ".stp", ".obj", ".ply", ".glb", ".usdz", ".json", ".jpg", ".jpeg", ".png", ".heic", ".pdf", ".py", ".scad", ".gcode")
 PATH_FLAGS = ("--out", "--output", "-o", "--parts", "--spec", "--ref", "--dst", "--json")   # values are paths even if they don't exist yet
-INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount")
+INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount", "gcode")
 
 
 def absargs(cmd, rest):
@@ -332,7 +332,7 @@ COMMANDS = [
     ("Make something", [
         ("make", "box | keychain | sign | stand | holder | lithophane from your numbers (clearances from fit.json)"),
         ("mount", "init|card|measure-card|numbers|comb|result|build: photo of the spot -> a part that fits it"),
-        ("remix", "<stl> text | keychain | magnets | thicken | fit-head | flat | mirror | scale: upgrade a download"),
+        ("remix", "<stl> text | keychain | magnets | thicken | fit-head | flat | mirror | scale | finish: upgrade a download"),
         ("plate", "<stl...> --fill | --copies N: pack the bed, per-item cost"),
         ("mech", "list | build <name> | test | ratio: verified print-in-place mechanisms (fitcard, gyro, planetary, balisong...)"),
         ("flexify", "<stl>: turn any creature mesh into a print-in-place flexi"),
@@ -350,7 +350,8 @@ COMMANDS = [
         ("fit", "show | set <key> <mm> --from \"...\": the one clearance table for your printer"),
     ]),
     ("Hand off", [
-        ("view", "<stl> [b.stl@2 ...]: quick picture of a model (no Blender needed), writes <stl>_view.png"),
+        ("view", "<stl> [b.stl@2 ...] [--card]: quick picture (no Blender needed); --card = phone card"),
+        ("gcode", "<dir|stl> [--drive] [--gif]: slice on your real slicer (stock profile), check the gcode, toolpath picture"),
         ("report", "<dir|stl>: the Print Report (verdict, gaps, time, files) plus the print-ready 3MF"),
         ("export", "<stl> [--supports on|off|auto] | --piece NAME=a.stl@1,b.stl@2 ...: 3MF with the supports checkbox (and colour parts) baked in"),
         ("contents", "<3mf> [--expect JSON]: what is really in the file (pieces, colours, supports, what shows from the top) vs what was asked"),
@@ -407,6 +408,7 @@ NEW = {
     "sculpt": lambda r: _cad("sculpt.py", r),
     "looks": lambda r: sys.exit(subprocess.run([HG_PY, os.path.join(HERE, "looks.py")] + r, cwd=HERE).returncode),
     "remix": lambda r: _cad("remix.py", r),
+    "gcode": lambda r: _cad("gcode.py", r),
     "make": lambda r: _cad("make.py", r),
     "mount": lambda r: _cad("mount.py", r),
     "plate": lambda r: _cad("plate.py", r),

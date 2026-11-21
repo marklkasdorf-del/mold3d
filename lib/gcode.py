@@ -824,6 +824,15 @@ def main(argv=None):
         except Exception as e:
             print(f"note: layers.gif failed ({type(e).__name__})", file=sys.stderr)
 
+    if rec.get("ok"):                                    # refresh report.json + card.png so they carry the print chip
+        try:
+            report.gather(
+                argparse.Namespace(target=a.target, json=False, fresh=False, no_export=False, no_preview=False, allow_tight=False))
+        except SystemExit:
+            pass
+        except Exception as e:
+            print(f"note: could not refresh report.json/card.png ({type(e).__name__}: {e})", file=sys.stderr)
+
     if not rec.get("ok"):
         _die(5, "the last slice failed its check: " + "; ".join(c["plain"] for c in rec["checks"] if not c["ok"]))
     if a.drive is not None:

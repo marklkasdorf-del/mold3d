@@ -124,7 +124,9 @@ LLMs write plausible CAD scripts, but they cannot see an STL, they misremember d
 | **MechKit** | `forge mech list / build / test / ratio` | Verified print-in-place mechanisms (with a measured ratio + backlash tool): Fit Card calibration print, gyroscope, planetary gears, cycloidal reducer, balisong trainer, helix pass-through, pin hinge, plus a `Mech` API for new ones |
 | **Flexify** | `forge flexify` | Any creature mesh -> print-in-place articulated "flexi" (lap joints on cone pins, joint self-test) |
 | **Text -> 3D (local)** | `forge text3d "<idea>"` | LCM-Dreamshaper concept -> Hunyuan3D-2mini shape -> watertight, scaled, flat-based figure + preflight. Optional `--flexi`, `--helmet` (wearable, sized to a head) |
-| **Remix** | `forge remix <stl> text / keychain / magnets / thicken / fit-head / flat / mirror / scale` | Upgrade any download: text that follows curves, keychain loop, magnet pockets with real walls, medial-surface wall thickening, scale-to-head |
+| **Remix** | `forge remix <stl> text / keychain / magnets / thicken / fit-head / flat / mirror / scale / finish` | Upgrade any download: text that follows curves, keychain loop, magnet pockets with real walls, medial-surface wall thickening, scale-to-head, and `finish` (a 0.4 mm chamfer on the bed face so the first layer sits inside the outline) |
+| **Slice** | `forge gcode <dir\|stl> [--drive] [--gif]` | Slices on your real slicer (stock profile), checks the gcode (bed, height, supports, first layer), writes the gcode with print time and grams in the name, a toolpath picture, and copies it to a flash drive on request |
+| **Quick View** | `forge view <stl> [b.stl@2 ...] [--card]` | A shaded picture with a floor shadow and edge lines; `--card` is a 1080x1350 phone card with verdict and print chips |
 | **Make** | `forge make box / keychain / sign / holder / stand / lithophane` | Practical generators from your numbers; box lids are motion-checked |
 | **Photo-to-fit** | `forge mount init / card / measure-card / numbers / comb / result / build` | A photo of the spot + what it should hold -> a Mount Card and a Measuring Card, 1-3 numbers with a typo check against the photo, an optional fit comb, then a mount that grips a range (bolt clamp, hook-over clip, strap saddle, screw plate) with a load check; branded payloads are looked up in `knowledge/objects.json`, never measured |
 | **Plate** | `forge plate` | Pack many parts on the bed, per-item cost |
@@ -219,7 +221,7 @@ bin/forge text3d "friendly axolotl" --height 60                       # first ru
 
 **Environment variables:** `FORGE_CAD_PY`, `FORGE_AI_PY` (interpreters; default `<skill>/.venv-cad`, `<skill>/.venv-ai`), `FORGE_PRINTER` (profile path), `FORGE_SLICER_CMD` (optional slicer hook), `FORGE_FIT` (fit table path), `BLENDER`, `OPENSCAD`.
 
-**Slicing.** forge ends at a verified STL plus a supports decision; slice with whatever you use. If you want print time and grams inside `preflight --slice`, `plate --slice` and `text3d`, set `slicer_cmd` in `knowledge/printer.json` (or `FORGE_SLICER_CMD`) to a shell template with `{stl}` and `{supports}` whose output contains `printing time: ...` and `total filament used [g]: ...` lines.
+**Slicing.** `forge gcode` drives a real slicer you set up in the `slicer` block of your printer profile (see `reference/gcode.md`). Without it, forge ends at a verified STL plus a supports decision; slice with whatever you use. If you want print time and grams inside `preflight --slice`, `plate --slice` and `text3d`, set `slicer_cmd` in `knowledge/printer.json` (or `FORGE_SLICER_CMD`) to a shell template with `{stl}` and `{supports}` whose output contains `printing time: ...` and `total filament used [g]: ...` lines.
 
 **Agent sandboxes.** Blender, OpenSCAD and GPU torch can crash inside sandboxes that hide the GPU (Blender exits 139). Run those steps outside the sandbox; pure-python steps are fine inside.
 
@@ -255,7 +257,8 @@ bin/forge text3d "friendly axolotl" --height 60                       # first ru
 | `sculpt` | SDF organic lane (see `lib/sculpt.py`) |
 | `text3d` | `forge text3d "<idea>" [--height 55] [--base NAME\|--no-base] [--flexi] [--helmet [--head 160,190]] [--n 4] [--seed 1]` |
 | `looks` | `forge looks <render_dir\|png...> --target "<thing>" [--refs ...]` |
-| `remix` | `forge remix in.stl text "HELLO" [--side ..] [--engrave]`, `keychain`, `magnets [--magnet 10x2 --count 2]`, `thicken [--min 2]`, `fit-head [--circ mm]`, `flat`, `mirror`, `scale` |
+| `gcode` | `forge gcode <dir\|stl> [--supports on\|off] [--drive [NAME]] [--gif] [--fresh] [--json] [--no-png]` (exit 5 = failed its check, 6 = slicer unreachable) |
+| `remix` | `forge remix in.stl text "HELLO" [--side ..] [--engrave]`, `keychain`, `magnets [--magnet 10x2 --count 2]`, `thicken [--min 2]`, `fit-head [--circ mm]`, `flat`, `mirror`, `scale`, `finish [--chamfer 0.4]` |
 | `make` | `forge make box W D H [--lid slide\|press] [--divs 2x1] [--label ..]`, `keychain "TXT"`, `sign "TXT"`, `holder`, `stand [--device ..]`, `lithophane photo.jpg`, `devices` |
 | `mount` | `forge mount init <name> <photo...> [--ask ..]`, `card`, `measure-card`, `numbers <name> "A 32" [--confirm]`, `comb`, `result <name> "-1 clicked"`, `build`, `product "<query>"` (exit 2 = needs the user or the agent) |
 | `plate` | `forge plate a.stl [b.stl ..] [--copies N] [--fill] [--gap 4] [--slice]` |

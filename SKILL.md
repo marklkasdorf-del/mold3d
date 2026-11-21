@@ -1,8 +1,8 @@
 ---
 name: mold3d
-version: 2.5.0
+version: 2.6.0
 user-invocable: true
-description: Idea-to-printable-3D-model studio for FDM printers. Use when asked to "model / design / make me a <thing> to print", "3D model this", "CAD this", "custom mount/case/holder/adapter/lid/bracket", "fidget", "print-in-place", "something that moves", "flexi <animal>", "figure / statue / mascot of <x>", "text to 3D", "gridfinity", "insert for my <thing>", "split this for my bed", "will this print", "calibrate my printer", "see it in AR", "put my name on", "add a keychain loop", "add magnets", "fix thin walls", "scale to my head", "make me a box", "keychains", "sign", "phone stand", "lithophane", "mold 3d", "/mold3d", or "forge"; also "what should I print", "I'm bored", "give me ideas", "I have filament" (Moldy, the printer gremlin, chats it through); and "make a holder/mount for this spot" with a photo (photo-to-fit). Code-CAD (build123d/OpenSCAD/bpy) + MechKit verified mechanisms + local text-to-3D + flexify + preflight failure prediction; hands a verified STL to your slicer.
+description: Idea-to-printable-3D-model studio for FDM printers. Use when asked to "model / design / make me a <thing> to print", "3D model this", "CAD this", "custom mount/case/holder/adapter/lid/bracket", "fidget", "print-in-place", "something that moves", "flexi <animal>", "figure / statue / mascot of <x>", "text to 3D", "gridfinity", "insert for my <thing>", "split this for my bed", "will this print", "calibrate my printer", "see it in AR", "put my name on", "add a keychain loop", "add magnets", "fix thin walls", "slice it", "gcode", "flash drive", "fix the elephant foot", "scale to my head", "make me a box", "keychains", "sign", "phone stand", "lithophane", "mold 3d", "/mold3d", or "forge"; also "what should I print", "I'm bored", "give me ideas", "I have filament" (Moldy, the printer gremlin, chats it through); and "make a holder/mount for this spot" with a photo (photo-to-fit). Code-CAD (build123d/OpenSCAD/bpy) + MechKit verified mechanisms + local text-to-3D + flexify + preflight failure prediction; hands a verified STL to your slicer.
 triggers: [moldy, what should i print, give me ideas, photo mount, mount it here, holder for my chair, mold 3d, /mold3d, forge, model this for 3d printing, design a part to print, make me a custom, 3d model this, cad this, idea to print, print in place, fidget, flexi, text to 3d, gridfinity, will this print, check an stl]
 allowed-tools: [Bash, Read, Write, Edit, Glob, Grep, WebSearch, WebFetch, SendUserFile]
 ---
@@ -36,7 +36,8 @@ No `$FORGE/.venv-cad`? Run `MOLD3D_DIR="$FORGE" bash $FORGE/install.sh` first (s
 |---|---|---|
 | no idea what to print ("what should I print", "I'm bored", "give me ideas", "I have filament", bare `/mold3d`) | MOLDY idea chat: talk it through (1-2 questions at a time), pitch 2-3 ideas, hand off to the matching route once they bite | `reference/moldy.md`, `knowledge/moldy-taste.md` |
 | a PHOTO of the spot + what it should hold or do ("holder on my chair for my Stanley", photo sent) | PHOTO-TO-FIT: look up the product, analyze, Mount + Measuring Cards, test-or-full, build | forge mount ..., reference/photo-to-fit.md |
-| change a DOWNLOAD (text, keychain loop, magnets, thicker walls, scale to a head, flat bottom, mirror) | REMIX | `forge remix <stl> text|keychain|magnets|thicken|fit-head|flat|mirror|scale` |
+| change a DOWNLOAD (text, keychain loop, magnets, thicker walls, scale to a head, flat bottom, mirror, clean first layer) | REMIX | `forge remix <stl> text|keychain|magnets|thicken|fit-head|flat|mirror|scale|finish` |
+| slice a design or a download for the printer ("slice it", "gcode", "flash drive") | FLASH-DRIVE | forge gcode <dir|stl> [--drive] |
 | practical thing from the user's numbers (box, keychain, sign, stand, holder, lithophane) | MAKE | `forge make box|keychain|sign|stand|holder|lithophane` |
 | many copies in one print | PLATE | `forge plate <stl...> --fill` |
 | a famous existing thing (prop, toy, popular device case) | FIND on a model site, then REMIX | web search, `forge split` |
@@ -80,7 +81,7 @@ Print-in-place gaps come from `fit.json`; calibration steps in `reference/mech-r
 2. **Supports = preflight's call:** GO -> off; GO+SUPPORTS -> on/auto; NO-GO -> fix first (knife-edge contact, fused gaps, doesn't fit -> `forge split`). "SUPPORTS: OFF (required)" = auto-support trap: supports must stay OFF or they weld the gap. If NO-GO because it needs supports AND supports would weld, fix the geometry (chamfer flat undersides to 45 deg, re-orient) before exporting.
 3. **Print-in-place / multi-body: `forge preflight <stl>` then `forge export <stl>`** (name ends `_SUPPORTS-OFF.3mf` or `_SUPPORTS-ON.3mf`). Tell the user: open this file, check the Support box matches the filename, change nothing else. Single-body parts can go as the STL.
 4. **Multi-colour or more than one piece:** `forge export --piece NAME=body.stl@1,text.stl@2 --piece ... --expect '{"pieces":N,"filaments":N,"visible_from_top":["text"]}'` puts every piece on one plate with its parts on their filament slots. **Before sending ANY file, run `forge contents <3mf> --expect '<the ask>'`** (export runs it) and send only on `MATCHES THE ASK`. The hand-off lists what is in the file (pieces, colours, supports) and says where hidden features are ("the text is on the bed face: flip the print to see it"). `NOT SLICER-CHECKED` from the export means the slicer CLI did not open it: say that in one line, never imply it was checked.
-5. Slice in the user's slicer with that supports decision. Optional `slicer_cmd` in `knowledge/printer.json` adds time and grams to the report.
+5. **Slice:** if `forge printer` shows a slicer, run `forge gcode mold3d/<name>` right after the report (no question). Exit 5 = the gcode failed its check: say the plain line, never hand it over. Exit 6 = slicer unreachable: say it in one line, the 3MF still works. If it printed "flash drive: NAME", ask once (AskUserQuestion): "Copy it to NAME?". No slicer set up: slice the 3MF in your own slicer with that supports decision.
 6. Never start a print without the user's OK ("Bed clear? Starting <name>, ~<time>, <g> g.").
 
 ## Finish every design with the Print Report
@@ -99,11 +100,11 @@ Last step of every finished design: `$FORGE/bin/forge report mold3d/<name>` (or 
 | Assumed | <numbers nobody confirmed> (only when `assumed` is set) |
 | Print | ~<time> · <grams> g |
 | Watch for | <top 1-2 issues in plain English> |
-| Files | `<path>.3mf` (print this) |
+| Files | `<path>.3mf` (print this) · `<name>_KobraX_PLA_1h42m.gcode` (flash drive) |
 ```
 - Issues are plain English ("first-layer gap under 0.35" becomes "tight gap near the bed may fuse"); never paste preflight jargon or numbers you did not get from the report.
 - No `Print` row unless a slicer hook is set (grams are never estimated from volume). No `Moving parts` / `Gaps` rows for static parts.
-- NO-GO: no 3MF is written; fix the geometry and re-run `forge report`. A red Checks row (exit 4) means the part misses its spec: fix it, never hand it over. `preview.png` always exists now (Quick View when Blender is off). Send it with SendUserFile (or the channel's file tool) right after the report, every time.
+- NO-GO: no 3MF is written; fix the geometry and re-run `forge report`. A red Checks row (exit 4) means the part misses its spec: fix it, never hand it over. `preview.png` always exists now (Quick View when Blender is off). Send `card.png` (fallback `preview.png`) with SendUserFile (or the channel's file tool) right after the report, every time, then `toolpath.png` when a gcode exists.
 - The 3MF filename keeps the `_SUPPORTS-OFF` / `_SUPPORTS-ON` suffix: tell the user to open that file and check the Support box matches.
 - Done = the file path, this report, a picture, and one line on what was assumed.
 
