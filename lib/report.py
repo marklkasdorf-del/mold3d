@@ -227,6 +227,38 @@ def make_3mf(out_dir, stl, R):
     return out
 
 
+def gcode_info(out_dir, stls):
+    """gcode.json (forge gcode) for exactly these STLs, or None. A record for an older STL is ignored (no row, no note)."""
+    import hashlib
+    g = _jload(os.path.join(out_dir, "gcode.json"))
+    if not g or not g.get("stl") or [os.path.abspath(x) for x in g["stl"]] != [os.path.abspath(x) for x in stls]:
+        return None
+    try:
+        cur = [hashlib.sha1(open(f, "rb").read()).hexdigest() for f in g["stl"]]
+    except OSError:
+        return None
+    return g if cur == g.get("stl_sha1") else None
+
+
+def apply_gcode(rep, out_dir, stls):
+    g = gcode_info(out_dir, stls)
+    if not g:
+        return
+    if not g.get("ok"):
+        bad = next((c["plain"] for c in g.get("checks", []) if not c.get("ok")), "see gcode.json")
+        rep["watch_for"] = list(rep.get("watch_for") or []) + [f"the last slice failed its check: {bad}"]
+        return
+    import gcode
+    app = (g.get("slicer") or {}).get("app") or "slicer"
+    proc = re.sub(r"\s*@.*$", "", (g.get("profile") or {}).get("process", ""))
+    rep["slice"] = {"print_time": gcode.compact_time(g["print_seconds"]) if g.get("print_seconds") else g.get("print_time"),
+                    "grams": round(g["grams"], 1) if g.get("grams") is not None else None,
+                    "by": f"{app}, stock {proc}" if proc else app}
+    rep["slice"] = {k: v for k, v in rep["slice"].items() if v is not None}
+    if os.path.exists(g.get("gcode", "")):
+        rep["files"]["gcode"] = g["gcode"]
+
+
 _RANK = {"GO": 0, "CAUTION": 1, "GO+SUPPORTS": 2, "NO-GO": 3}
 
 
@@ -310,6 +342,7 @@ def gather_pieces(a, out_dir, mk):
     elif why:
         notes.append(why)
     rep["files"] = files
+    apply_gcode(rep, out_dir, [os.path.join(sub, pc["name"] + ".stl") for pc in pieces])
     if steps:
         rep["files"]["step"] = steps[0] if len(steps) == 1 else ", ".join(os.path.basename(x) for x in steps)
     if notes:
@@ -369,6 +402,7 @@ def gather(a):
     elif why:
         notes.append(why)
     rep["files"] = files
+    apply_gcode(rep, out_dir, [stl])
     if notes:
         rep["notes"] = notes
     pre = _suffix(out_dir, stl)
@@ -450,13 +484,14 @@ def markdown(rep):
     sl = rep.get("slice")
     if sl:
         rows.append(("Print", " · ".join(x for x in ((f"~{sl['print_time']}" if sl.get("print_time") else None),
-                                                      (f"{sl['grams']:g} g" if sl.get("grams") else None)) if x)))
+                                                      (f"{sl['grams']:g} g" if sl.get("grams") else None)) if x)
+                     + (f" (sliced: {sl['by']})" if sl.get("by") else "")))
     if rep.get("assumed"):
         rows.append(("Assumed", "; ".join(f"{k} {v}".strip() for k, v in rep["assumed"].items()) + " (not confirmed, check before you print)"))
     rows.append(("Watch for", "; ".join(rep["watch_for"]) if rep["watch_for"] else "nothing flagged by preflight"))
     f = rep["files"]
     if "3mf" in f:
-        rows.append(("Files", f"`{_home(f['3mf'])}` (print this)"))
+        rows.append(("Files", f"`{_home(f['3mf'])}` (print this)" + (f" · `{_home(f['gcode'])}` (flash drive)" if "gcode" in f else "")))
     else:
         rows.append(("Files", f"`{_home(f['stl'])}` (not print-ready)"))
     if "step" in f:
