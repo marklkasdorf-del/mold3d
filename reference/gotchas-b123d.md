@@ -55,6 +55,7 @@ b = fillet(b.edges().filter_by(Axis.Z), 3)                          # vertical e
 ```
 - Too-big radius raises `ValueError: Failed creating a fillet with radius of 6, try a smaller value or use max_fillet()` (verified). Ask first: `shape.max_fillet(shape.edges())` (a Shape method, NOT a global; returned 4.94 on a 10 mm box).
 - **Do not wrap fillets in try/except to quietly shrink the radius** (cad-skill). Fix the geometry or pick edges deliberately.
+- `finish.bed_chamfer(part)` is the house helper; use it instead of hand-picking bed edges.
 - Chamfer takes one length or two (asymmetric). Sanity: chamfer 2 on the 4 bottom edges of a 20x20x10 box removed 149.3 mm3 (4000 -> 3850.7, verified).
 
 ## 5. Hollowing: subtract, don't shell (cad-skill: shell "is fragile")

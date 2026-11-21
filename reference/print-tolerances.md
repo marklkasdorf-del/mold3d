@@ -12,6 +12,7 @@ Rule: a [V] number always overrides [R]/[K]. Anything not [V] on a fit-critical 
 | Feature | Min | Default | Notes |
 |---|---|---|---|
 | Wall thickness | 1.2 [R] | **2.0 non-structural, 2.4 structural** [R] | Thin walls feel fragile. Use multiples of 0.4: 1.2 / 1.6 / 2.0 / 2.4 |
+| Bed chamfer | — | **0.4** [R] (2 layers) | outer edges and hole rims; forge make does it, forge remix finish for downloads |
 | Floor / lid plate | 1.2 [R] | 2.0-2.4 | Bottom layers also get squashed (elephant foot) |
 | Smallest feature (pin, rib width) | 0.4 [R] (= nozzle) | 0.8 [R] (= 2 lines) | Anything under 0.8 prints unreliably/fuzzy |
 | Raised text/emboss | stroke >= 0.8 [K] | height 0.6-1.0 [K] | Engraved text depth >= 0.6 [K]; font bold; verify text is real geometry (volume delta) |
