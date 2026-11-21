@@ -92,6 +92,23 @@ def limits():
     return {k: float(d[k]) for k in THRESHOLDS} | {"layer": float(d["layer"]), "bed": [float(v) for v in d["bed"]]}
 
 
+def slicer():
+    """the `slicer` block of the active profile (a real slicer CLI forge gcode drives) with env overrides applied, or None.
+
+    Keys: app, bin, profiles, machine, process, filament, short, host (null = this machine, else an ssh host name).
+    Env: FORGE_SLICER_HOST, FORGE_SLICER_BIN, FORGE_SLICER_PROFILES."""
+    s = load().get("slicer")
+    if not isinstance(s, dict) or not s:
+        return None
+    s = dict(s)
+    for env, key in (("FORGE_SLICER_HOST", "host"), ("FORGE_SLICER_BIN", "bin"), ("FORGE_SLICER_PROFILES", "profiles")):
+        if os.environ.get(env) is not None:
+            s[key] = os.environ[env] or None
+    s.setdefault("host", None)
+    s.setdefault("short", re.sub(r"\W+", "", load().get("name", "printer")) or "printer")
+    return s
+
+
 def profiles():
     out = []
     for f in sorted(glob.glob(os.path.join(PROFILES_DIR, "*.json"))):
@@ -107,7 +124,10 @@ def show():
     p = _path()
     print(f"printer: {d['name']}   ({p if os.path.exists(p) else 'no profile file, generic defaults; forge printer use <name>'})")
     print(f"  bed {d['bed'][0]:g} x {d['bed'][1]:g} x {d['bed'][2]:g} mm, nozzle {d['nozzle']:g}, layer {d['layer']:g}, {d['material']}"
-          + (f", slicer hook set" if d.get("slicer_cmd") else ", no slicer hook (no time/grams in reports)"))
+          + (f", slicer hook set" if d.get("slicer_cmd") else "" if slicer() else ", no slicer hook (no time/grams in reports)"))
+    sl = slicer()
+    print("  " + (f"slicer: {sl.get('app', 'slicer')} on {sl.get('host') or 'this Mac'} (stock {sl.get('process', '?')})"
+                  if sl else "no slicer set up (forge gcode is off)"))
     print(f"  bed source: {d['sources'].get('bed', 'UNVERIFIED')}")
     print("  thresholds preflight judges against:")
     units = {"support_angle": "deg", "overhang_deg": "deg", "overhang_area_mm2": "mm2"}
