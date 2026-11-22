@@ -270,6 +270,17 @@ def apply_gcode(rep, out_dir, stls):
         rep["files"]["gcode"] = g["gcode"]
 
 
+def past_prints(rep, pr):
+    """Print Review hook: ONE lesson from this printer's past real-print reviews (knowledge/prints.jsonl), or nothing. Never fatal."""
+    try:
+        import review
+        line = review.past_line(rep.get("printer"), pr.get("material"), pr.get("layer"))
+        if line:
+            rep["past_prints"] = line
+    except Exception:
+        pass
+
+
 _RANK = {"GO": 0, "CAUTION": 1, "GO+SUPPORTS": 2, "NO-GO": 3}
 
 
@@ -354,6 +365,7 @@ def gather_pieces(a, out_dir, mk):
         notes.append(why)
     rep["files"] = files
     apply_gcode(rep, out_dir, [os.path.join(sub, pc["name"] + ".stl") for pc in pieces])
+    past_prints(rep, pr)
     if not a.no_preview:
         write_card(out_dir, name, rep, files, notes, meshes=laid)
     if steps:
@@ -416,6 +428,7 @@ def gather(a):
         notes.append(why)
     rep["files"] = files
     apply_gcode(rep, out_dir, [stl])
+    past_prints(rep, pr)
     if not a.no_preview:
         write_card(out_dir, name, rep, files, notes, stl=stl)
     if notes:
@@ -503,6 +516,8 @@ def markdown(rep):
                      + (f" (sliced: {sl['by']})" if sl.get("by") else "")))
     if rep.get("assumed"):
         rows.append(("Assumed", "; ".join(f"{k} {v}".strip() for k, v in rep["assumed"].items()) + " (not confirmed, check before you print)"))
+    if rep.get("past_prints"):
+        rows.append(("Past prints", rep["past_prints"]))
     rows.append(("Watch for", "; ".join(rep["watch_for"]) if rep["watch_for"] else "nothing flagged by preflight"))
     f = rep["files"]
     if "3mf" in f:

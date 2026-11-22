@@ -1,0 +1,33 @@
+{
+ "schema": 1,
+ "what": "Wide Wide Wide name, forty characters!!!",
+ "photo_kind": "print",
+ "scores": {
+  "first_layer": 9,
+  "walls": 9,
+  "stringing": 10,
+  "overhangs": 8,
+  "fit": 8
+ },
+ "overall": 9,
+ "verdict": "BANGER",
+ "moldy": "Corners like a knife, walls like a barcode, zero strings anywhere. I would frame this one and charge rent!!",
+ "fix": "Keep this exact profile, and wipe the bed with dish soap before every print to keep it clean and grippy, ok?",
+ "fix_tag": "clean-bed",
+ "seen": [
+  "even layer lines on the front",
+  "no lifted corners"
+ ],
+ "crop": [
+  {
+   "x": 0.5,
+   "y": 0.5,
+   "zoom": 1.4
+  },
+  {
+   "x": 0.3,
+   "y": 0.3,
+   "zoom": 2
+  }
+ ]
+}

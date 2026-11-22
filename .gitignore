@@ -24,3 +24,5 @@ knowledge/printer.json
 .DS_Store
 .claude/
 knowledge/moldy-taste.md
+# per-user print reviews (forge review)
+knowledge/prints.jsonl

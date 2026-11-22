@@ -1,0 +1,25 @@
+{
+ "schema": 1,
+ "what": "test cube",
+ "photo_kind": "print",
+ "scores": {
+  "first_layer": 11,
+  "walls": 7,
+  "stringing": "?",
+  "overhangs": 6
+ },
+ "overall": 7,
+ "verdict": "MID",
+ "moldy": "Clean walls, tidy corners. The overhang is doing the limbo and losing a little.",
+ "fix": "Turn the part so the overhang faces the cooling fan.",
+ "fix_tag": "orientation",
+ "seen": [
+  "even layer lines on the front",
+  "no lifted corners"
+ ],
+ "crop": {
+  "x": 0.5,
+  "y": 0.5,
+  "zoom": 1.4
+ }
+}

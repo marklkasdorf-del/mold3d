@@ -1,0 +1,10 @@
+{
+ "ok": true,
+ "profile": {
+  "machine": "Anycubic Kobra X 0.4 nozzle",
+  "process": "0.16mm Fine @Anycubic Kobra X 0.4 nozzle",
+  "filament": "Anycubic PETG @Anycubic Kobra X 0.4 nozzle"
+ },
+ "print_seconds": 6104,
+ "grams": 44.31
+}

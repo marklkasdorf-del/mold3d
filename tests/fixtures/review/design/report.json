@@ -1,0 +1,8 @@
+{
+ "name": "design",
+ "printer": "Anycubic Kobra X",
+ "slice": {
+  "print_time": "1h42m",
+  "grams": 44.3
+ }
+}

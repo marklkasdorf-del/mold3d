@@ -1,0 +1,26 @@
+{
+ "schema": 1,
+ "what": "test cube",
+ "photo_kind": "print",
+ "scores": {
+  "first_layer": 6,
+  "walls": 5,
+  "stringing": 4,
+  "overhangs": 2,
+  "fit": "?"
+ },
+ "overall": 4,
+ "verdict": "FLOP",
+ "fix": "Turn on tree supports for the underside next time.",
+ "fix_tag": "supports",
+ "seen": [
+  "even layer lines on the front",
+  "no lifted corners"
+ ],
+ "crop": {
+  "x": 0.5,
+  "y": 0.5,
+  "zoom": 1.4
+ },
+ "safety": "Sharp edges where the supports snapped off. Sand them before anyone holds it."
+}
