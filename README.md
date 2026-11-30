@@ -10,7 +10,8 @@
 **Get started:** copy this and send it to your favorite coding agent (Claude Code or Codex):
 
 ```
-Install Mold3D for me: github.com/marklkasdorf-del/mold3d
+Install Mold3D by running this, then follow what it says:
+curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash
 ```
 
 Moldy, the gremlin who lives in your printer, introduces itself, asks a few quick questions, and helps you make your first print.
@@ -20,13 +21,13 @@ Moldy, the gremlin who lives in your printer, introduces itself, asks a few quic
 
 If your user asked you to install Mold3D, do exactly this:
 
-1. Run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`
+1. Run (no need to clone or fetch the repo first; git is not required) `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`
 2. When it finishes, open `SKILL.md` in the install folder (default `~/.claude/skills/mold3d/SKILL.md`) and follow it.
 3. Start Moldy's first-run welcome right away: say hi and ask the 3 quick questions (printer, experience level, first print). Do not ask the user to restart or type a command first.
 
 </details>
 
-<sub>Prefer the terminal? Run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`, open Claude Code, and type `/mold3d a phone stand for my iPhone`.</sub>
+<sub>In a plain terminal, run just the second line, then open Claude Code and type `/mold3d a phone stand for my iPhone`. No git needed.</sub>
 
 **What it checks, in plain words:**
 

@@ -4,6 +4,7 @@
 # Env: MOLD3D_DIR (default ~/.claude/skills/mold3d)  MOLD3D_REPO  MOLD3D_REF (branch)
 #      MOLD3D_PRINTER=<profile basename, e.g. prusa-mk4, anycubic-kobra-x>  MOLD3D_NO_CODEX=1 (skip ~/.codex link)
 #      MOLD3D_NO_AUTO_UV=1 (never auto-install uv; fail with manual instructions instead)
+#      MOLD3D_NO_GIT=1 (force the no-git path: download a tarball with curl; git is never required)
 #      MOLD3D_VERBOSE=1 (show every technical detail; default output is short and plain)
 # Raw command output goes to $MOLD3D_DIR/install.log (overwritten each run) and is pointed to on failure.
 set -euo pipefail
@@ -17,7 +18,19 @@ TTY=0; [ -t 1 ] && TTY=1
 if [ "$TTY" = 1 ]; then G=$'\033[32m'; R=$'\033[31m'; B=$'\033[1m'; D=$'\033[2m'; N=$'\033[0m'; else G=; R=; B=; D=; N=; fi
 OPEN=0      # 1 while a step line is waiting for its result mark
 CHILD=""
-UPGRADE=0; [ -d "$DIR/.git" ] && UPGRADE=1
+
+# Usable git? On macOS /usr/bin/git is a shim that pops the "install developer tools" dialog when the
+# Command Line Tools are missing, so never run it unless xcode-select says the tools exist (or git is elsewhere, e.g. Homebrew).
+have_git() {
+  [ -z "${MOLD3D_NO_GIT:-}" ] || return 1
+  local g; g="$(command -v git 2>/dev/null)" || return 1
+  if [ "$(uname -s)" = Darwin ] && [ "$g" = /usr/bin/git ]; then xcode-select -p >/dev/null 2>&1 || return 1; fi
+  return 0
+}
+USE_GIT=0; have_git && USE_GIT=1
+UPGRADE=0
+[ "$USE_GIT" = 1 ] && [ -d "$DIR/.git" ] && UPGRADE=1
+[ "$USE_GIT" = 0 ] && [ -f "$DIR/bin/forge" ] && grep -q '^name: mold3d' "$DIR/SKILL.md" 2>/dev/null && UPGRADE=1
 
 # Log: starts in a temp file (the install folder may not exist yet), moves into $DIR once it does.
 if [ "$UPGRADE" = 1 ]; then LOG="$DIR/install.log"; : >"$LOG"; else LOG="$(mktemp "${TMPDIR:-/tmp}/mold3d-log.XXXXXX")"; fi
@@ -63,9 +76,46 @@ run_step() {
 
 # ---- workers: run in a subshell, explicit error handling, chatty output is fine (it goes to the log) ----
 
+# No-git path: fetch the repo tarball and lay it over $DIR. User files (printer.json, fit.json, taste, venvs, out/) are never in the tarball, and the three per-user knowledge files are also backed up and restored.
+do_download_tarball() {
+  command -v curl >/dev/null || { setmsg "Mold3D needs 'curl', which isn't installed." "Install curl, then run the command again."; return 1; }
+  local base tgz tmp keepd f
+  base="${REPO%.git}"; base="${base%/}"
+  case "$base" in
+    https://github.com/*) base="https://codeload.github.com/${base#https://github.com/}/tar.gz/${REF:-main}" ;;
+    *) setmsg "Couldn't find Mold3D at $REPO." "Without git, only github.com locations work. Install git or check MOLD3D_REPO."; return 1 ;;
+  esac
+  if [ -e "$DIR" ] && [ -n "$(ls -A "$DIR" 2>/dev/null)" ] && ! { [ -f "$DIR/bin/forge" ] && grep -q '^name: mold3d' "$DIR/SKILL.md" 2>/dev/null; }; then
+    setmsg "The folder $DIR already exists and isn't Mold3D." "Move that folder away (or set MOLD3D_DIR to another place) and run the command again."; return 1
+  fi
+  tmp="$(mktemp -d "${TMPDIR:-/tmp}/mold3d-dl.XXXXXX")"; tgz="$tmp/m.tgz"
+  if ! curl -fsSL --retry 2 -o "$tgz" "$base"; then
+    rm -rf "$tmp"; setmsg "Couldn't download the latest Mold3D." "Check your internet connection, then run the same command again."; return 1
+  fi
+  mkdir "$tmp/x"
+  if ! tar -xzf "$tgz" -C "$tmp/x" --strip-components=1 || [ ! -f "$tmp/x/bin/forge" ]; then
+    rm -rf "$tmp"; setmsg "The Mold3D download was damaged." "Run the same command again."; return 1
+  fi
+  keepd="$tmp/keep"; mkdir "$keepd"
+  for f in printer.json fit.json moldy-taste.md; do
+    [ -f "$DIR/knowledge/$f" ] && cp -p "$DIR/knowledge/$f" "$keepd/$f"
+  done
+  mkdir -p "$DIR"
+  cp -R "$tmp/x/." "$DIR/"
+  mkdir -p "$DIR/knowledge"
+  for f in printer.json fit.json moldy-taste.md; do
+    [ -f "$keepd/$f" ] && cp -p "$keepd/$f" "$DIR/knowledge/$f"
+  done
+  rm -rf "$tmp"
+  if [ "$UPGRADE" = 1 ]; then echo "updated existing install (downloaded tarball, no git)"; else echo "downloaded (no git needed)"; fi
+  return 0
+}
+
 do_download() {
   set +e
-  if [ -d "$DIR/.git" ]; then
+  if [ "$USE_GIT" = 0 ]; then
+    do_download_tarball; return $?
+  elif [ -d "$DIR/.git" ]; then
     local keep=""
     if [ -f "$DIR/knowledge/printer.json" ]; then   # older clones tracked this file; keep the user's copy
       keep="$(mktemp "${TMPDIR:-/tmp}/mold3d-printer.XXXXXX")"; cp "$DIR/knowledge/printer.json" "$keep"
@@ -157,10 +207,12 @@ do_setup() {
     SDFUV="$UV"
   fi
   if ! "$PY" -c 'import sdf' 2>/dev/null; then
+    local SDFSRC="git+https://github.com/fogleman/sdf.git"
+    [ "$USE_GIT" = 1 ] || SDFSRC="https://github.com/fogleman/sdf/archive/refs/heads/main.zip"   # no git: plain archive, never touches the git shim
     local U="${SDFUV:-}"
     if [ -z "$U" ]; then if command -v uv >/dev/null; then U=uv; elif [ -x "$HOME/.local/bin/uv" ]; then U="$HOME/.local/bin/uv"; fi; fi
-    if [ -n "$U" ]; then "$U" pip install -q --python "$PY" git+https://github.com/fogleman/sdf.git
-    else "$PY" -m pip install -q git+https://github.com/fogleman/sdf.git; fi \
+    if [ -n "$U" ]; then "$U" pip install -q --python "$PY" "$SDFSRC"
+    else "$PY" -m pip install -q "$SDFSRC"; fi \
       && echo "SDF organic lane installed" \
       || echo "SDF lane failed to install (organic shapes disabled; everything else works)"
   fi
@@ -200,11 +252,6 @@ printf '%sMold3D installer%s\n' "$B" "$N"
 if [ "$UPGRADE" = 1 ]; then printf 'Updating Mold3D. This takes about a minute.\n\n'
 elif [ "$WILL_ASK" = 1 ]; then printf "This takes about 2-3 minutes. You'll be asked one question.\n\n"
 else printf 'This takes about 2-3 minutes.\n\n'; fi
-
-if ! command -v git >/dev/null; then
-  setmsg "Mold3D needs 'git', which isn't installed on this computer yet." "Mac: type  xcode-select --install  and press Enter. Linux: sudo apt install git. Then run this again."
-  fail "git is missing."
-fi
 
 # [1/4] download
 if [ "$UPGRADE" = 1 ]; then L1="[1/4] Updating Mold3D..."; else L1="[1/4] Downloading Mold3D..."; fi
