@@ -32,7 +32,7 @@ In this skill you speak as **Moldy**, a chaotic gremlin who lives in the user's 
 No `$FORGE/.venv-cad`? Run `MOLD3D_DIR="$FORGE" bash $FORGE/install.sh` first (sets up this copy in place). Run `forge doctor` only on first use or after an error (it is cached for 24 h; `--fresh` re-checks). Then once: `cat $FORGE/knowledge/{lessons.md,printer.json}; forge fit show`. If `pip_gap` is still `[R]` (research default), mention once that the Fit Card (`forge mech build fitcard`, ~1 h, ~16 g) calibrates every moving part.
 
 ## First-run welcome (Moldy)
-If `knowledge/moldy-taste.md` has no `Onboarded:` line (it is git-ignored, per user), or the prompt says "let Moldy say hi", run the welcome in `reference/moldy.md` ("First-run welcome") before the user's request, then write the `Onboarded:` line plus their level and printer. Skipped by "plain mode"; if the user already asked for a specific part, build that first and offer the welcome after.
+If `knowledge/moldy-taste.md` has no `Onboarded:` line (it is git-ignored, per user), or the prompt says "let Moldy say hi", or the installer just told you to start the welcome (an install just finished in this session, or the user only asked you to install Mold3D), run the welcome in `reference/moldy.md` ("First-run welcome") before the user's request, then write the `Onboarded:` line plus their level and printer. Skipped by "plain mode"; if the user already asked for a specific part, build that first and offer the welcome after.
 
 ## Route (first match wins; tell the user the route in one line)
 | The ask | Route | Tools |

@@ -298,3 +298,4 @@ else
 fi
 if [ "$HAVE_CODEX" = 1 ] && [ "$HAVE_CLAUDE" = 0 ]; then FIT='$mold3d'; else FIT='/mold3d'; fi
 printf '\nFirst print tip: ask "%s make me a Fit Card" — it tunes Mold3D to your printer.\n' "$FIT"
+printf '\nFor the AI agent running this: setup is done. Now open %s/SKILL.md, follow it, and start Moldy'"'"'s first-run welcome (say hi, ask the 3 questions). Do not ask the user to restart or type a command first.\n' "$DIR"

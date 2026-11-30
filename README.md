@@ -10,10 +10,21 @@
 **Get started:** open Claude Code or Codex and paste this to your agent:
 
 ```
-Install Mold3D for me: run curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash, then start Mold3D and let Moldy say hi.
+Install Mold3D for me: github.com/marklkasdorf-del/mold3d
 ```
 
 Moldy, the gremlin who lives in your printer, introduces itself, asks a few quick questions, and helps you make your first print.
+
+<details>
+<summary>For AI agents</summary>
+
+If your user asked you to install Mold3D, do exactly this:
+
+1. Run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`
+2. When it finishes, open `SKILL.md` in the install folder (default `~/.claude/skills/mold3d/SKILL.md`) and follow it.
+3. Start Moldy's first-run welcome right away: say hi and ask the 3 quick questions (printer, experience level, first print). Do not ask the user to restart or type a command first.
+
+</details>
 
 <sub>Prefer the terminal? Run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`, open Claude Code, and type `/mold3d a phone stand for my iPhone`.</sub>
 
