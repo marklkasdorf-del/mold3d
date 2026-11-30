@@ -291,7 +291,7 @@ def cmd_heat(rest):
 # Every sub-script runs with cwd=lib/, so a path the user typed relative to THEIR folder must be made absolute first.
 FILE_EXT = (".stl", ".3mf", ".step", ".stp", ".obj", ".ply", ".glb", ".usdz", ".json", ".jpg", ".jpeg", ".png", ".heic", ".pdf", ".py", ".scad", ".gcode")
 PATH_FLAGS = ("--out", "--output", "-o", "--parts", "--spec", "--ref", "--dst", "--json")   # values are paths even if they don't exist yet
-INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount", "gcode")
+INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount", "gcode", "review")
 
 
 def absargs(cmd, rest):
@@ -353,6 +353,7 @@ COMMANDS = [
         ("view", "<stl> [b.stl@2 ...] [--card]: quick picture (no Blender needed); --card = phone card"),
         ("gcode", "<dir|stl> [--drive] [--gif]: slice on your real slicer (stock profile), check the gcode, toolpath picture"),
         ("report", "<dir|stl>: the Print Report (verdict, gaps, time, files) plus the print-ready 3MF"),
+        ("review", "<photo> [photo2 photo3] --json review.json [--design dir] | history [--card]: Moldy rates a photo of your print (1080x1350 card), logged for the next Print Report"),
         ("export", "<stl> [--supports on|off|auto] | --piece NAME=a.stl@1,b.stl@2 ...: 3MF with the supports checkbox (and colour parts) baked in"),
         ("contents", "<3mf> [--expect JSON]: what is really in the file (pieces, colours, supports, what shows from the top) vs what was asked"),
         ("ar", "<stl>: real-size AR preview (USDZ for iPhone/Vision Pro, GLB for Quest)"),
@@ -409,6 +410,7 @@ NEW = {
     "looks": lambda r: sys.exit(subprocess.run([HG_PY, os.path.join(HERE, "looks.py")] + r, cwd=HERE).returncode),
     "remix": lambda r: _cad("remix.py", r),
     "gcode": lambda r: _cad("gcode.py", r),
+    "review": lambda r: _cad("review.py", r),
     "make": lambda r: _cad("make.py", r),
     "mount": lambda r: _cad("mount.py", r),
     "plate": lambda r: _cad("plate.py", r),
