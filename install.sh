@@ -100,7 +100,8 @@ do_setup() {
   set +e
   cd "$DIR" || return 1
   # Codex link
-  if [ -z "${MOLD3D_NO_CODEX:-}" ] && [ -d "$HOME/.codex" ]; then
+  # (also when the codex command exists but ~/.codex isn't created yet)
+  if [ -z "${MOLD3D_NO_CODEX:-}" ] && { [ -d "$HOME/.codex" ] || command -v codex >/dev/null 2>&1; }; then
     local CL="$HOME/.codex/skills/mold3d"
     mkdir -p "$HOME/.codex/skills"
     if [ -L "$CL" ]; then ln -sfn "$DIR" "$CL"; echo "Codex: linked $CL"
@@ -279,16 +280,21 @@ run_step "[4/4] Testing that it works..." do_test || fail "The final check didn'
 
 # ---- finish ----
 printf '\n%s✅ Done! Mold3D is installed.%s\n\n' "$G$B" "$N"
+HAVE_CLAUDE=0; HAVE_CODEX=0
+command -v claude >/dev/null 2>&1 && HAVE_CLAUDE=1
+if [ -z "${MOLD3D_NO_CODEX:-}" ] && { [ -d "$HOME/.codex" ] || command -v codex >/dev/null 2>&1; }; then HAVE_CODEX=1; fi
 printf 'Next:\n'
 printf '  1. Open a NEW terminal tab  (Mac: press ⌘T)\n'
-if command -v claude >/dev/null 2>&1; then
-  printf '  2. Type:   claude\n'
-  printf '  3. Then type:   /mold3d a phone stand for my iPhone\n'
+if [ "$HAVE_CLAUDE" = 1 ] && [ "$HAVE_CODEX" = 1 ]; then
+  printf '  2. Type  claude  then  /mold3d a phone stand for my iPhone\n'
+  printf '     or type  codex  then  $mold3d a phone stand for my iPhone\n'
+elif [ "$HAVE_CODEX" = 1 ]; then
+  printf '  2. Type:   codex\n'
+  printf '  3. Then type:   $mold3d a phone stand for my iPhone\n'
 else
   printf "  2. Don't have Claude Code yet? Get it at https://claude.com/claude-code, then type  claude\n"
   printf '  3. Then type:   /mold3d a phone stand for my iPhone\n'
-  if [ -z "${MOLD3D_NO_CODEX:-}" ] && [ -d "$HOME/.codex" ]; then
-    printf '\nUsing Codex? Open it and ask for a part — Mold3D is linked there too.\n'
-  fi
+  printf '\n(Prefer Codex? Mold3D works there too: install Codex, run this again, then type  codex.)\n'
 fi
-printf '\nFirst print tip: ask "/mold3d make me a Fit Card" — it tunes Mold3D to your printer.\n'
+if [ "$HAVE_CODEX" = 1 ] && [ "$HAVE_CLAUDE" = 0 ]; then FIT='$mold3d'; else FIT='/mold3d'; fi
+printf '\nFirst print tip: ask "%s make me a Fit Card" — it tunes Mold3D to your printer.\n' "$FIT"
