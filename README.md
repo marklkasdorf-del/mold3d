@@ -7,13 +7,15 @@
 </p>
 <p align="center"><sub>A render, not a photo: CYCLO-11, a print-in-place gearbox Mold3D designed and checked. The animation replays the motion test the tool ran on it.</sub></p>
 
-**Install (one command, in Terminal):**
+**Get started:** open Claude Code or Codex and paste this to your agent:
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash
+```
+Install Mold3D for me: run curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash, then start Mold3D and let Moldy say hi.
 ```
 
-Then open Claude Code and type `/mold3d a phone stand for my iPhone`.
+Moldy, the gremlin who lives in your printer, introduces itself, asks a few quick questions, and helps you make your first print.
+
+<sub>Prefer the terminal? Run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`, open Claude Code, and type `/mold3d a phone stand for my iPhone`.</sub>
 
 **What it checks, in plain words:**
 
@@ -33,23 +35,7 @@ Built by a 15-year-old maker in Massachusetts. Free and open source (MIT).
 - **Print-in-place mechanisms that come off the bed already moving.** Gears, hinges, gearboxes, checked through their full range of motion first.
 - **Works in Claude Code and Codex.** Free, MIT licensed, runs on your machine.
 
-```bash
-curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash
-```
-
-1. Paste that into Terminal and press Enter. Wait about 3 minutes (it asks you one question: which printer you have).
-2. Open a new Terminal tab.
-3. Type `claude`, then type `/mold3d a phone stand for my iPhone`.
-
-**Or let your AI do it.** Paste this into Claude Code or Codex:
-
-```
-Install Mold3D for me: run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`, pick my printer if it asks, then tell me what it printed at the end.
-```
-
-**Other ways in:** as a Claude Code plugin (`/plugin marketplace add marklkasdorf-del/mold3d`, then `/plugin install mold3d@mold3d`) or with a skills manager (`npx skills add marklkasdorf-del/mold3d`). Either way, Mold3D finishes its setup the first time you use it.
-
-Then in Claude Code: `/mold3d <what you want>`
+**Other ways in:** as a Claude Code plugin (`/plugin marketplace add marklkasdorf-del/mold3d`, then `/plugin install mold3d@mold3d`) or with a skills manager (`npx skills add marklkasdorf-del/mold3d`). Either way, Mold3D finishes its setup the first time you use it. After that, in Claude Code: `/mold3d <what you want>`.
 
 ### Meet Moldy
 Mold3D talks to you as **Moldy**, a gremlin who lives in your printer. Plastic-obsessed, roasts bad ideas (never you), cries a little at a clean first layer. Same rigorous engine underneath: every number still comes from a tool, and Moldy never pretends something will print.
