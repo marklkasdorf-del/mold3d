@@ -1,5 +1,31 @@
 # Mold3D
 
+**Describe a part. Mold3D designs it, then checks it will actually print and fit before you waste any plastic.**
+
+<p align="center">
+  <img src="docs/images/cyclo11-motion.gif" width="70%" alt="Animation of CYCLO-11, a print-in-place gearbox, turning one full input turn while the output turns slower">
+</p>
+<p align="center"><sub>A render, not a photo: CYCLO-11, a print-in-place gearbox Mold3D designed and checked. The animation replays the motion test the tool ran on it.</sub></p>
+
+**Install (one command, in Terminal):**
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash
+```
+
+Then open Claude Code and type `/mold3d a phone stand for my iPhone`.
+
+**What it checks, in plain words:**
+
+- **Will it print?** It looks at the part layer by layer for floating pieces, thin walls, and spots that need supports.
+- **Do the moving parts clear?** Gears and hinges are swept through their full motion to make sure nothing collides or fuses.
+- **Does it fit your printer?** You tell it which printer you have, and it checks the part against your bed size and nozzle.
+
+Built by a 15-year-old maker in Massachusetts. Free and open source (MIT).
+
+---
+
+## How it works (for nerds)
 **AI that designs 3D prints that actually work, and proves it before you hit print.**
 
 - **Design a part from a sentence.** "A wall mount for a 38 mm sensor", "a print-in-place gear fidget", "a box with a sliding lid".
