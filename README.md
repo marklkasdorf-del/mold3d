@@ -7,7 +7,7 @@
 </p>
 <p align="center"><sub>A render, not a photo: CYCLO-11, a print-in-place gearbox Mold3D designed and checked. The animation replays the motion test the tool ran on it.</sub></p>
 
-**Get started:** open Claude Code or Codex and paste this to your agent:
+**Get started:** copy this and send it to your favorite coding agent (Claude Code or Codex):
 
 ```
 Install Mold3D for me: github.com/marklkasdorf-del/mold3d
