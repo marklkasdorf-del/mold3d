@@ -17,4 +17,5 @@ One line per fact, newest at the bottom of each section, dated. Facts only: what
 - phone stands ("everyone has one"); anything needing supports
 
 ## Setup notes
+- Onboarded: 2026-11-02 / Level: brand new / Printer: Prusa MK4 (Moldy writes these after the first-run welcome)
 - usually has black + white PLA loaded; overnight prints OK
