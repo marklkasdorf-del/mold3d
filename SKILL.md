@@ -1,6 +1,6 @@
 ---
 name: mold3d
-version: 2.8.0
+version: 2.9.0
 user-invocable: true
 description: Idea-to-printable-3D-model studio for FDM printers. Use when asked to "model / design / make me a <thing> to print", "3D model this", "CAD this", "custom mount/case/holder/adapter/lid/bracket", "fidget", "print-in-place", "something that moves", "flexi <animal>", "figure / statue / mascot of <x>", "text to 3D", "gridfinity", "insert for my <thing>", "split this for my bed", "will this print", "calibrate my printer", "see it in AR", "put my name on", "add a keychain loop", "add magnets", "fix thin walls", "slice it", "gcode", "flash drive", "rate my print", "review my print", "roast my print", "fix the elephant foot", "scale to my head", "make me a box", "keychains", "sign", "phone stand", "lithophane", "mold 3d", "/mold3d", or "forge"; also "what should I print", "I'm bored", "give me ideas", "I have filament" (Moldy, the printer gremlin, chats it through); and "make a holder/mount for this spot" with a photo (photo-to-fit). Code-CAD (build123d/OpenSCAD/bpy) + MechKit verified mechanisms + local text-to-3D + flexify + preflight failure prediction; hands a verified STL to your slicer.
 triggers: [moldy, what should i print, give me ideas, photo mount, mount it here, holder for my chair, mold 3d, /mold3d, forge, model this for 3d printing, design a part to print, make me a custom, 3d model this, cad this, idea to print, print in place, fidget, flexi, text to 3d, gridfinity, will this print, check an stl]

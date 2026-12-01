@@ -489,12 +489,12 @@ a = json.load(open(d + "/analysis.json")); a.pop("style"); json.dump(a, open(d +
 r = subprocess.run(fg + ["card", "p2f-chair"], capture_output=True, text=True); assert r.returncode == 2 and "style" in r.stdout, r.stdout
 r = subprocess.run(fg + ["card", "no-such-design"], capture_output=True, text=True); assert r.returncode == 2 and "Traceback" not in r.stdout + r.stderr
 PY
-"$CAD" - <<'PY' && ok "mount wiring: SKILL.md PHOTO-TO-FIT route row near the top, version 2.8.0 in SKILL.md + plugin.json, reference/photo-to-fit.md, SendUserFile allowed, forge --help lists mount" || no "mount wiring" "see output"
+"$CAD" - <<'PY' && ok "mount wiring: SKILL.md PHOTO-TO-FIT route row near the top, version 2.9.0 in SKILL.md + plugin.json, reference/photo-to-fit.md, SendUserFile allowed, forge --help lists mount" || no "mount wiring" "see output"
 import json, os, subprocess
 F = os.path.dirname(os.getcwd()); sk = open(F + "/SKILL.md").read()
 route = [l for l in sk.split("## Route")[1].split("\n") if l.startswith("| ") and not l.startswith("| The ask")]
 assert "forge mount" in route[0] + route[1] and "PHOTO-TO-FIT" in route[0] + route[1], route[:2]
-assert "version: 2.8.0" in sk and json.load(open(F + "/.claude-plugin/plugin.json"))["version"] == "2.8.0" and os.path.exists(F + "/reference/photo-to-fit.md")
+assert "version: 2.9.0" in sk and json.load(open(F + "/.claude-plugin/plugin.json"))["version"] == "2.9.0" and os.path.exists(F + "/reference/photo-to-fit.md")
 assert "SendUserFile" in sk.split("allowed-tools:")[1].split("\n")[0]
 assert any(l.strip().startswith("mount ") for l in subprocess.run([F + "/bin/forge", "--help"], capture_output=True, text=True).stdout.split("\n"))
 PY
