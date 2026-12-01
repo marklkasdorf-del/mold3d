@@ -157,6 +157,7 @@ LLMs write plausible CAD scripts, but they cannot see an STL, they misremember d
 | **Plate** | `forge plate` | Pack many parts on the bed, per-item cost |
 | **Split** | `forge split` | Bed-sized pieces with the smallest seams, alignment pins, engraved seam IDs |
 | **Gridfinity + Photofit** | `forge gridfinity`, `forge photofit` | Gridfinity bins/baseplates to spec; a photo of an object on a printed ArUco mat -> exact outline -> custom pocket bin |
+| **Fix any mesh** | `forge fix` | Meshy / Tripo / downloaded mesh -> right size, junk gone, watertight, best pose, preflight verdict + supports 3MF ("Meshy makes it pretty, Mold3D makes it print") |
 | **Preflight** | `forge preflight`, `forge heat` | Failure prediction + red/yellow support heatmap |
 | **Looks score** | `forge looks` | CLIP recognizability score on clean renders ("would a stranger name this?") |
 | **Show it** | `forge ar`, `forge showcase` | USDZ/GLB real-size AR files; verified-motion video + GIF + listing kit |
@@ -273,6 +274,7 @@ bin/forge text3d "friendly axolotl" --height 60                       # first ru
 | `doctor` | check Blender, OpenSCAD, venvs, optional models, printer profile |
 | `run` | `forge run part.py [--lane b123d\|scad\|bpy] [--spec spec.json] [--name N] [--section z=5] [--ref img] [--eevee] [--no-render]` -> `mold3d/<name>/` with STL, sheet, verify.json, REPORT.md, `iter_NN/` |
 | `verify` | `forge verify model.stl [--spec spec.json]` every requirement as PASS/FAIL in plain words ("N of N green"; named checks: `hole`, `empty_at`, `solid_at`, `fits`, see `reference/spec-checks.md`), `--raw` for the numbers; `bin/verify --orient` (rank the 6 lay-down orientations), `--assembly a.stl b.stl --clearance 0.3 --move-b=x,y,z` |
+| `fix` | `forge fix model.stl\|.obj\|.glb [--height MM\|--size MM\|--scale F] [--keep-pieces] [--no-orient] [--out DIR] [--json]` any AI/downloaded mesh to a print-ready `<name>_fixed.stl` + 3MF + Quick View + report |
 | `preflight` | `forge preflight model.stl [--slice] [--orient] [--heat] [--json out.json]` verdict + supports decision |
 | `export` | `forge export model.stl [--supports on\|off\|auto] [--out file.3mf]` 3MF that carries the supports decision (Orca/Bambu/AnkerMake `enable_support`, PrusaSlicer `support_material`); default name ends `_SUPPORTS-OFF` / `_SUPPORTS-ON`; auto = the preflight verdict |
 | `heat` | `forge heat model.stl` support heatmap PNGs (Blender) |

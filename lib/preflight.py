@@ -311,6 +311,35 @@ def analyse(path, do_slice=False, allow_tight=False):
     return R, M
 
 
+def pose_metrics(t, R=None, tol=0.3, nz=0.97):
+    """cheap numbers for one print pose of trimesh t (rotated by the 3x3 R first): bed contact, unsupported overhang, height, and
+    how far the centre of mass sits inside the contact patch (negative = outside = tips/peels); tol/nz widen what counts as touching the bed (mm / normal). Same contact/overhang tests as orient_search."""
+    V = np.asarray(t.vertices) if R is None else np.asarray(t.vertices) @ np.asarray(R).T
+    zmin = V[:, 2].min()
+    V = V - np.array([0, 0, zmin])
+    tri = V[t.faces]
+    cross = np.cross(tri[:, 1] - tri[:, 0], tri[:, 2] - tri[:, 0])
+    a = np.linalg.norm(cross, axis=1) / 2
+    n = cross / np.maximum(2 * a, 1e-12)[:, None]
+    z = tri[:, :, 2].mean(1)
+    contact = float(a[(n[:, 2] < -nz) & (z < tol)].sum())
+    over = float(a[(n[:, 2] < -math.cos(math.radians(45))) & (z > 0.6)].sum())
+    ext = V.max(0) - V.min(0)
+    margin = -1000.0
+    try:
+        from shapely.geometry import MultiPoint, Point
+        low = V[V[:, 2] < tol][:, :2]
+        if len(low) >= 3:
+            hull = MultiPoint(low.tolist()).convex_hull
+            cm = np.asarray(t.center_mass) if R is None else np.asarray(R) @ np.asarray(t.center_mass)
+            if hull.geom_type == "Polygon" and hull.area > 1:
+                p = Point(cm[0], cm[1])
+                margin = float(hull.exterior.distance(p) * (1 if hull.contains(p) else -1))
+    except Exception:
+        pass
+    return {"contact_mm2": contact, "overhang_mm2": over, "height": float(ext[2]), "extents": [float(x) for x in ext], "com_margin_mm": margin}
+
+
 def orient_search(path, step=15, top=3):
     """try tilts about X and Y (step deg) + the 6 axis lays; score = contact (big good) - overhang (bad) - height.
     Organic parts often want an odd tilt (a helmet printed best tilted 20 deg on the back of the head)."""

@@ -291,7 +291,7 @@ def cmd_heat(rest):
 # Every sub-script runs with cwd=lib/, so a path the user typed relative to THEIR folder must be made absolute first.
 FILE_EXT = (".stl", ".3mf", ".step", ".stp", ".obj", ".ply", ".glb", ".usdz", ".json", ".jpg", ".jpeg", ".png", ".heic", ".pdf", ".py", ".scad", ".gcode")
 PATH_FLAGS = ("--out", "--output", "-o", "--parts", "--spec", "--ref", "--dst", "--json")   # values are paths even if they don't exist yet
-INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount", "gcode", "review")
+INPUT_CMDS = ("contents", "verify", "preflight", "flexify", "ar", "split", "heat", "export", "report", "view", "remix", "showcase", "looks", "movecheck", "topo", "photofit", "plate", "step2stl", "mount", "gcode", "review", "fix")
 
 
 def absargs(cmd, rest):
@@ -308,7 +308,7 @@ def absargs(cmd, rest):
             piece_val = False; continue
         if x == "--piece":
             out.append(x); piece_val = True; continue
-        if x in PATH_FLAGS:
+        if x in PATH_FLAGS and not (cmd == "fix" and x == "--json"):   # fix --json is a plain switch
             out.append(x); flag_val = True; continue
         if x.startswith("-") and "=" in x and x.split("=", 1)[0] in PATH_FLAGS:
             k, v = x.split("=", 1); out.append(k + "=" + os.path.abspath(v)); continue
@@ -343,6 +343,7 @@ COMMANDS = [
     ]),
     ("Will it print?", [
         ("verify", "<stl> [--spec spec.json]: every requirement as PASS/FAIL in plain words, 'N of N green'"),
+        ("fix", "<stl|obj|glb> [--height MM|--size MM|--scale F] [--keep-pieces] [--no-orient]: any AI/downloaded mesh -> watertight, sized, no junk, best pose, verdict + 3MF"),
         ("preflight", "<stl> [--orient] [--slice]: verdict (GO / GO+SUPPORTS / NO-GO) and the supports decision"),
         ("heat", "<stl>: red/yellow support heatmap"),
         ("movecheck", "<stl|3mf>: bodies, per-joint gap, fuse risk"),
@@ -394,6 +395,7 @@ NEW = {
     "printer": lambda r: _cad("printer.py", r or ["show"]),
     "flexify": lambda r: _cad("flexify.py", r),
     "preflight": lambda r: _cad("preflight.py", r),
+    "fix": lambda r: _cad("fix.py", r),
     "verify": lambda r: _cad("verify_cli.py", r),
     "heat": cmd_heat,
     "report": lambda r: _cad("report.py", r),
