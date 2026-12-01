@@ -1,0 +1,19 @@
+name: Feature request
+description: An idea for something Mold3D should do
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: want
+    attributes:
+      label: What do you want it to do?
+    validations:
+      required: true
+  - type: textarea
+    id: why
+    attributes:
+      label: What are you trying to print or fix?
+      description: The real situation helps more than the feature name.
+  - type: input
+    id: printer
+    attributes:
+      label: Printer (optional)
