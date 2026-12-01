@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """make: generators for things you actually need, from YOUR numbers. venv: .venv-cad. All clearances come from fit.json.
 
-  forge make box W D H [--lid slide|press] [--divs 2x1] [--label "PODS"] [--snap] [--round 3]   (inner size, mm)
+  forge make box W D H [--lid slide|press] [--divs 2x1] [--label "PODS"] [--snap] [--round 3] [--wall MM]   (inner size, mm)
   forge make keychain "HELLO" [--size 12] [--hole 4.5] [--colors 1|2]
-  forge make sign "MY SHOP" [--w 140 --h 40] [--holes 2] [--border] [--colors 1|2]
+  forge make sign "MY SHOP" [--w 140 --h 40] [--holes 2] [--border] [--colors 1|2] [--stand [--tilt 15]]   (--stand = free-standing desk sign)
   forge make holder (--outline outline.json | --dims WxDxH) [--mount screws|tape|desk] [--depth 20]
   forge make stand [--device "iPhone Air" | --dims WxT] [--angle 65] [--case 2] [--cable]
   forge make lithophane photo.jpg [--width 100] [--frame]
@@ -24,6 +24,9 @@ FORGE = os.path.dirname(HERE)
 OUT = os.path.join(forge_env.OUT, "make")
 DEV = os.path.join(FORGE, "knowledge", "devices.json")
 WALL = 2.0                     # minimum wall (mm)
+MIN_SKIN = 1.2                 # thinnest skin left outside a slide-lid groove (the printer's min wall)
+SLIDE_GROOVE = 1.4             # slide groove depth into the wall
+SLIDE_SKIN = 1.6               # default skin outside the groove (1.2 is the least; 1.6 survives the rounded rim and slices clean)
 FONT = "Arial Black"
 
 
@@ -134,11 +137,15 @@ def save(name, parts, recipe, info=None, pieces=None):
 
 
 # ------------------------------------------------------------------ box
-def box(W, D, H, lid="slide", divs="1x1", label="", snap=False, r=3.0, wall=WALL, floor=2.0):
+def box(W, D, H, lid="slide", divs="1x1", label="", snap=False, r=3.0, wall=None, floor=2.0):
     _rec_reset()
+    if wall is None:                                              # slide box: skin outside the groove must stay >= MIN_SKIN
+        wall = round(SLIDE_GROOVE + SLIDE_SKIN, 1) if lid == "slide" else WALL
+    if lid == "slide" and wall - SLIDE_GROOVE < MIN_SKIN - 1e-9:
+        print(f"make: wall {wall:g} mm leaves only {wall - SLIDE_GROOVE:.2f} mm of skin outside the lid groove; use --wall {SLIDE_GROOVE + MIN_SKIN:g} or more", file=sys.stderr)
     ow, od = W + 2 * wall, D + 2 * wall
     if lid == "slide":
-        gl, lt, gd = fit.get("slide_gap"), 1.8, 1.4               # gap, lid thickness, groove depth into the wall
+        gl, lt, gd = fit.get("slide_gap"), 1.8, SLIDE_GROOVE              # gap, lid thickness, groove depth into the wall
         top_band = lt + 2 * gl + 1.6                              # wall above the groove keeps the lid in
         oh = floor + H + top_band
         body = _soft(_bc(extrude(RectangleRounded(ow, od, r), oh), name="box"), "box rim")   # simple prism first: robust; cuts come after
@@ -251,6 +258,32 @@ def keychain(text, size=12.0, hole=4.5, plate_t=3.0, text_h=1.4, margin=3.0, col
                 f"flat, no supports; tip: pause at {plate_t:.1f} mm and swap filament for 2-colour letters",
                 {"size_mm": [round(v, 1) for v in (k.bounding_box().size.X, k.bounding_box().size.Y, k.bounding_box().size.Z)],
                  "pause_height_mm": plate_t})
+
+
+def sign_stand(text, w=140.0, h=40.0, border=True, t=3.0, colors=1, tilt=15.0):
+    """Free-standing desk sign: the plaque leans back `tilt` degrees from vertical on a flat base. The base is on the bed, the plaque's
+    back leans less than 45 deg from vertical, so it prints with no supports; the base reaches well behind and in front of the plaque."""
+    _rec_reset()
+    tilt = max(5.0, min(30.0, tilt))
+    p = extrude(RectangleRounded(w, h, 4), t)
+    raised = extrude(T(text, min(h * 0.45, (w - 14) / max(3, len(text)) * 1.45)), 1.2)
+    if border:
+        raised = raised + extrude(RectangleRounded(w - 3, h - 3, 3) - RectangleRounded(w - 7, h - 7, 2), 1.2)
+    # plaque standing up, front normal pointing forward (-Y) and up by `tilt`
+    rot = Rot(90 - tilt, 0, 0)
+    plaque, letters = rot * p, rot * (Pos(0, 0, t) * raised)
+    bb = Compound([plaque, letters]).bounding_box()
+    bt, front, back, embed = 4.0, 14.0, 14.0, 2.6                # base thickness, base reach in front of / behind the plaque, plaque sunk into the base
+    bd = front + bb.size.Y + back
+    dy, dz = -bd / 2 + front - bb.min.Y, bt - embed - bb.min.Z
+    plaque, letters = Pos(0, dy, dz) * plaque, Pos(0, dy, dz) * letters
+    base = _bc(extrude(RectangleRounded(w, bd, 4), bt), name="base")
+    name = f"sign_stand_{''.join(c for c in text if c.isalnum())[:16]}"
+    size = [w, round(bd, 1), round(Compound([base, plaque, letters]).bounding_box().size.Z, 1)]
+    recipe = f"stands on its base on the desk, plaque leans back {tilt:g} deg; base down on the bed, no supports"
+    if colors == 2:
+        return _two_colour(name, base + plaque, letters, recipe + "; text and border on filament slot 2", {"size_mm": size, "colors": 2, "stand": True})
+    return save(name, {"sign": base + plaque + letters}, recipe + "; want 2-colour text? use --colors 2", {"size_mm": size, "stand": True})
 
 
 def sign(text, w=140.0, h=40.0, holes=2, border=True, t=3.0, colors=1):
@@ -474,6 +507,9 @@ def main():
     ap.add_argument("--size", type=float, default=12.0); ap.add_argument("--hole", type=float, default=4.5)
     ap.add_argument("--w", type=float, default=140.0); ap.add_argument("--h", type=float, default=40.0)
     ap.add_argument("--holes", type=int, default=2); ap.add_argument("--colors", type=int, choices=[1, 2], default=None, help="keychain/sign: 2 = base + text as separate filament slots (default 2 on a multicolour printer profile)"); ap.add_argument("--border", action="store_true")
+    ap.add_argument("--wall", type=float, default=None, help="box: wall thickness in mm (slide box default 3.0 so the skin outside the groove stays >= 1.2)")
+    ap.add_argument("--stand", action="store_true", help="sign: free-standing desk sign (plaque leans back on a base) instead of a wall plaque")
+    ap.add_argument("--tilt", type=float, default=15.0, help="sign --stand: lean-back from vertical, degrees")
     ap.add_argument("--outline"); ap.add_argument("--dims"); ap.add_argument("--mount", default="screws")
     ap.add_argument("--depth", type=float); ap.add_argument("--device"); ap.add_argument("--angle", type=float, default=65.0)
     ap.add_argument("--case", type=float, default=2.0); ap.add_argument("--no-cable", action="store_true")
@@ -499,11 +535,14 @@ def main():
     FINISH = not a.no_finish
     try:
         if a.what == "box":
-            W, D, H = (num(v) for v in a.args[:3]); box(W, D, H, a.lid, a.divs, a.label, a.snap, a.round)
+            W, D, H = (num(v) for v in a.args[:3]); box(W, D, H, a.lid, a.divs, a.label, a.snap, a.round, a.wall)
         elif a.what == "keychain":
             keychain(a.args[0], a.size, a.hole, colors=a.colors or default_colors())
         elif a.what == "sign":
-            sign(a.args[0], a.w, a.h, a.holes, a.border, colors=a.colors or default_colors())
+            if a.stand:
+                sign_stand(a.args[0], a.w, a.h, True, colors=a.colors or default_colors(), tilt=a.tilt)
+            else:
+                sign(a.args[0], a.w, a.h, a.holes, a.border, colors=a.colors or default_colors())
         elif a.what == "holder":
             holder(a.outline, a.dims, a.mount, a.depth)
         elif a.what == "stand":

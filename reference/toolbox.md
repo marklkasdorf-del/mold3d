@@ -11,7 +11,8 @@ Lead with these tools on the USER's files and numbers; MechKit showpieces are th
 | `remix <stl> thicken --min 2` | walls under min thickened around their medial surface; thick parts untouched | a helmet part: layers with walls < 1.2 mm went 9 -> 1 |
 | `remix <stl> finish [--chamfer 0.4]` | 0.4 mm chamfer on the bed face (B-rep, mesh fallback) so the first layer sits inside the outline; text and holes kept | poop bucket: first layer 0.35 mm inside the outline all round, 40 mm3 removed |
 | `remix <stl> keychain / magnets / flat / mirror / scale` | ring tab with through-hole (genus +1); magnet pockets with >= 2 mm walls; flat bed face | a boomerang, a 40 mm block |
-| `make box W D H --lid slide|press [--divs] [--label]` | boxes; slide lid motion-checked (slides out clear + lift jams) | both pass |
+| `make box W D H --lid slide|press [--divs] [--label] [--wall MM]` | boxes (inside size); slide lid motion-checked (slides out clear + lift jams); slide default wall 3.0 keeps the skin outside the groove >= 1.2 mm | both pass |
+| `make sign "TEXT" [--stand [--tilt 15]]` | flat wall plaque (screw holes), or `--stand` = free-standing desk sign (plaque leans back on a base, prints with no supports). Use `--stand` when the ask says desk sign / stand up / on my desk | no supports |
 | `make keychain|sign|stand|holder|lithophane` | name keychains (2-colour pause height), signs, device stands (knowledge/devices.json), photo-outline holders, lithophanes | rendered + checked |
 | `mount init/card/measure-card/numbers/comb/result/build` | photo -> Mount + Measuring Cards -> a ranged-fit mount (clamp, hook-over, strap, screw) for a cup or hook | the suite #13 |
 | `plate <stl> --fill --slice` | bed packing + per-item cost | 33 keychains, 4 h 50, 2.6 g each |

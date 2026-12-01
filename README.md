@@ -287,7 +287,7 @@ bin/forge text3d "friendly axolotl" --height 60                       # first ru
 | `gcode` | `forge gcode <dir\|stl> [--supports on\|off] [--drive [NAME]] [--gif] [--fresh] [--json] [--no-png]` (exit 5 = failed its check, 6 = slicer unreachable) |
 | `review` | `forge review <photo> [photo2 photo3] --json review.json [--design <dir>] [--out <dir>] [--no-log]` (exit 2 = review.json broke a rule, nothing written); `forge review history [--last N] [--card [--out wall.png]]` |
 | `remix` | `forge remix in.stl text "HELLO" [--side ..] [--engrave]`, `keychain`, `magnets [--magnet 10x2 --count 2]`, `thicken [--min 2]`, `fit-head [--circ mm]`, `flat`, `mirror`, `scale`, `finish [--chamfer 0.4]` |
-| `make` | `forge make box W D H [--lid slide\|press] [--divs 2x1] [--label ..]`, `keychain "TXT"`, `sign "TXT"`, `holder`, `stand [--device ..]`, `lithophane photo.jpg`, `devices` |
+| `make` | `forge make box W D H [--lid slide\|press] [--divs 2x1] [--label ..] [--wall MM]`, `keychain "TXT"`, `sign "TXT" [--stand]`, `holder`, `stand [--device ..]`, `lithophane photo.jpg`, `devices` |
 | `mount` | `forge mount init <name> <photo...> [--ask ..]`, `card`, `measure-card`, `numbers <name> "A 32" [--confirm]`, `comb`, `result <name> "-1 clicked"`, `build`, `product "<query>"` (exit 2 = needs the user or the agent) |
 | `plate` | `forge plate a.stl [b.stl ..] [--copies N] [--fill] [--gap 4] [--slice]` |
 | `split` | `forge split model.stl [--bed X,Y,Z] [--scale 1.06] [--pins printed\|filament\|none]` |

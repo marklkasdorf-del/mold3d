@@ -72,7 +72,7 @@ def read_spec(out_dir, stl):
 def read_assumed(spec):
     """Fit numbers nobody confirmed (spec_lib: "fit" entries with source ASSUMED plus the older "assumed" shorthand)."""
     import spec_lib
-    return {f["name"]: spec_lib.fmt(f["value"]) if f["value"] not in (None, "") else "" for f in spec_lib.assumed_fit(spec)}
+    return {f["name"]: spec_lib.fmt(f["value"], f.get("unit", "mm")) if f["value"] not in (None, "") else "" for f in spec_lib.assumed_fit(spec)}
 
 
 def resolve(arg):
@@ -110,7 +110,7 @@ def _jload(path):
         return None
 
 
-def get_checks(out_dir, stl, spec, fresh):
+def get_checks(out_dir, stl, spec, fresh, spec_dir=None):
     """verify's 'N of M green': a verify.json next to the STL that is newer than it (forge run wrote it), else run verify now."""
     pre = _suffix(out_dir, stl)
     cache = os.path.join(out_dir, pre + "verify.json")
@@ -122,12 +122,43 @@ def get_checks(out_dir, stl, spec, fresh):
     if res is None:
         try:
             import verify_lib
-            res = verify_lib.verify(stl, spec, spec_dir=out_dir)
+            res = verify_lib.verify(stl, spec, spec_dir=spec_dir or out_dir)
             json.dump(res, open(cache, "w"), indent=1, default=str)
         except Exception as e:
             return {"error": f"{type(e).__name__}: {e}"}
     s = res["summary"]
     return {"green": s["green"], "total": s["total"], "not_green": s.get("not_green", []), "status": res.get("status")}
+
+
+def piece_checks(out_dir, sub, pieces, spec, mk, fresh):
+    """Checks row for a multi-piece design. With a spec: verify every piece and add the counts. Without one: the generator's own
+    pass/fail checks from make.json (box + lid: no clash, slides out, jams if lifted), so the row is never invented."""
+    if spec:
+        green = total = 0
+        bad, failed = [], False
+        for pc in pieces:
+            c = get_checks(sub, os.path.join(sub, pc["name"] + ".stl"), spec, fresh, spec_dir=out_dir)
+            if "total" not in c:
+                continue
+            green += c["green"]; total += c["total"]; failed = failed or c.get("status") == "FAIL"
+            bad += [f"{pc['name']}: {t}" for t in c.get("not_green", [])]
+        if total:
+            return {"green": green, "total": total, "not_green": bad, "status": "FAIL" if failed else None}
+    chk = mk.get("check") or {}
+    items = []
+    for k, v in chk.items():
+        if k == "ok":
+            continue
+        if k == "static_overlap_mm3":
+            items.append(("pieces do not overlap", v < 0.01))
+        elif k == "slide_out_worst_mm3":
+            items.append(("lid slides all the way out clear", v < 0.01))
+        elif k == "lift_jams":
+            items.append(("lid jams if you try to lift it", bool(v)))
+    if not items:
+        return None
+    return {"green": sum(1 for _, g in items if g), "total": len(items), "not_green": [t for t, g in items if not g],
+            "status": "PASS" if all(g for _, g in items) else "FAIL"}
 
 
 def get_preflight(out_dir, stl, fresh, allow_tight):
@@ -337,6 +368,10 @@ def gather_pieces(a, out_dir, mk):
     spec = read_spec(out_dir, os.path.join(out_dir, "x.stl"))
     if spec:                                          # only when a spec exists (never invent a Checks row)
         rep["assumed"] = read_assumed(spec)
+        import spec_lib
+        fs = spec_lib.fit_summary(spec)
+        if fs:
+            rep["fit"] = {"stamped": fs[0], "text": fs[1], "numbers": spec_lib.fit_numbers(spec)}
     files = {"stl": out_dir}
     steps = [f for f in mk.get("step_files", []) if os.path.exists(f)]
     if not a.no_export:
@@ -358,6 +393,18 @@ def gather_pieces(a, out_dir, mk):
                     notes.append("the 3MF does not match what was asked: " + "; ".join(bad))
             except Exception as e:
                 notes.append(f"could not re-read the 3MF to confirm its contents ({type(e).__name__})")
+    ck = piece_checks(out_dir, sub, pieces, spec, mk, a.fresh)
+    if ck:
+        rep["checks"] = ck
+    asm = os.path.join(out_dir, "assembled.stl")             # the size you will actually have on the desk, not the plate layout
+    if os.path.exists(asm):
+        try:
+            ext = trimesh.load(asm, force="mesh").extents
+            rep["plate_bbox_mm"] = bbox
+            rep["bbox_mm"] = [round(float(v), 1) for v in ext]
+            rep["bbox_assembled"] = True
+        except Exception:
+            pass
     pv, why = find_preview(out_dir, os.path.join(sub, pieces[0]["name"] + ".stl"), not a.no_preview, meshes=laid, name=name)
     if pv:
         files["preview"] = pv
@@ -465,7 +512,7 @@ def verdict_text(pf):
 def markdown(rep):
     head = ["**MOLD3D PRINT REPORT**", rep["name"]]
     if rep.get("bbox_mm"):
-        head.append(_dims(rep["bbox_mm"]))
+        head.append(_dims(rep["bbox_mm"]) + (" assembled" if rep.get("bbox_assembled") else ""))
     if rep.get("printer"):
         head.append(rep["printer"])
     fitinfo = rep.get("fit")
@@ -479,6 +526,8 @@ def markdown(rep):
         if rest:
             txt += ": " + "; ".join(rest[:2]) + (f"; and {len(rest) - 2} more" if len(rest) > 2 else "")
         rows.append(("Checks", ("✅ " if ck["green"] == ck["total"] else "❌ " if ck.get("status") == "FAIL" else "⚠️ ") + txt))
+    if rep.get("plate_bbox_mm"):
+        rows.append(("Plate", f"{len(rep.get('pieces') or [])} pieces laid out side by side, {_dims(rep['plate_bbox_mm'])}"))
     if fitinfo:
         rows.append(("Fit", ("⚠️ " if fitinfo["stamped"] else "✅ ") + fitinfo["text"]))
     mt = rep.get("mount")

@@ -46,11 +46,31 @@ def find_spec(*dirs):
     return None
 
 
-def fmt(v):
-    """38.2 -> '38.2 mm'; strings pass through ('M4', '72 mm')."""
+def fmt(v, unit="mm"):
+    """38.2 -> '38.2 mm'; strings pass through ('M4', '72 mm'). unit comes from the value's kind (kg, N, deg), never assumed to be mm."""
     if isinstance(v, (int, float)) and not isinstance(v, bool):
-        return f"{v:g} mm"
+        return f"{v:g} {unit}".strip()
     return str(v)
+
+
+_UNIT_KEYS = (("kg", "kg"), ("g", "g"), ("n", "N"), ("newton", "N"), ("deg", "deg"), ("degrees", "deg"), ("mpa", "MPa"), ("pct", "%"))
+_UNIT_NAMES = (("kg", re.compile(r"\b(weight|mass|load|payload)\b", re.I)), ("N", re.compile(r"\b(force|pull|thrust|torque)\b", re.I)),
+               ("deg", re.compile(r"\b(angle|tilt|slope|incline|draft)\b", re.I)))
+
+
+def unit_of(name, entry):
+    """Unit for a fit number: an explicit "unit" or a kg/N/deg value key wins, then the name (cup weight -> kg), else mm."""
+    if isinstance(entry, dict):
+        u = entry.get("unit")
+        if u:
+            return str(u)
+        for k, un in _UNIT_KEYS:
+            if k in entry and "mm" not in entry:
+                return un
+    for un, rx in _UNIT_NAMES:
+        if rx.search(str(name)):
+            return un
+    return "mm"
 
 
 _fmt = fmt
@@ -68,7 +88,9 @@ def fit_numbers(spec):
             src = str(e.get("source", ASSUMED)).strip()
             ok = src.lower() in SOURCES
             val = e.get("mm", e.get("value"))
-            out.append({"name": str(name), "value": val, "source": src if ok else ASSUMED,
+            if val is None:
+                val = next((e[k] for k, _ in _UNIT_KEYS if k in e), None)
+            out.append({"name": str(name), "value": val, "unit": unit_of(name, e), "source": src if ok else ASSUMED,
                         "ok": ok, "fix": e.get("fix") or cheapest_fix(name, e), "ref": e.get("ref") or e.get("note")})
     legacy = spec.get("assumed") or {}
     if isinstance(legacy, list):
@@ -78,7 +100,7 @@ def fit_numbers(spec):
         for name, v in legacy.items():
             if str(name) in names:
                 continue
-            out.append({"name": str(name), "value": v, "source": ASSUMED, "ok": False,
+            out.append({"name": str(name), "value": v, "unit": unit_of(name, None), "source": ASSUMED, "ok": False,
                         "fix": cheapest_fix(name, {"mm": v}), "ref": None})
     return out
 
@@ -95,7 +117,7 @@ _OUTLINE = re.compile(r"\b(outline|footprint|shape|pocket|insert for|profile|irr
 def cheapest_fix(name, entry=None):
     """The cheapest way to turn an ASSUMED fit number into a sourced one, in plain words."""
     n = str(name)
-    default = _fmt(entry.get("mm", entry.get("value"))) if isinstance(entry, dict) and entry.get("mm", entry.get("value")) not in (None, "") else None
+    default = _fmt(entry.get("mm", entry.get("value")), unit_of(n, entry)) if isinstance(entry, dict) and entry.get("mm", entry.get("value")) not in (None, "") else None
     if _PARTS.search(n):
         return f'`forge parts-find "{n}"` gives the real dimensions'
     if _DEVICES.search(n):
@@ -119,7 +141,7 @@ def fit_summary(spec):
             by[f["source"]] = by.get(f["source"], 0) + 1
         srcs = ", ".join(f"{v} {k}" for k, v in sorted(by.items(), key=lambda kv: -kv[1]))
         return False, f"fit-checked: {len(fits)} fit number{'s' if len(fits) != 1 else ''} sourced ({srcs})"
-    items = [f"{f['name']}" + (f" {_fmt(f['value'])}" if f["value"] not in (None, "") else "") for f in bad[:3]]
+    items = [f"{f['name']}" + (f" {_fmt(f['value'], f.get('unit', 'mm'))}" if f["value"] not in (None, "") else "") for f in bad[:3]]
     what = items[0] if len(items) == 1 else ", ".join(items[:-1]) + " and " + items[-1]
     more = f" and {len(bad) - 3} more" if len(bad) > 3 else ""
     fix = bad[0]["fix"]
@@ -147,6 +169,6 @@ if __name__ == "__main__":
     import sys
     s = load(sys.argv[1]) if len(sys.argv) > 1 else {}
     for f in fit_numbers(s):
-        print(("ok      " if f["ok"] else "ASSUMED ") + f"{f['name']}: {_fmt(f['value'])} [{f['source']}]" + ("" if f["ok"] else f"  fix: {f['fix']}"))
+        print(("ok      " if f["ok"] else "ASSUMED ") + f"{f['name']}: {_fmt(f['value'], f.get('unit', 'mm'))} [{f['source']}]" + ("" if f["ok"] else f"  fix: {f['fix']}"))
     r = fit_summary(s)
     print(r[1] if r else "no fit numbers in spec")
