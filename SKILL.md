@@ -42,7 +42,7 @@ If `knowledge/moldy-taste.md` has no `Onboarded:` line (it is git-ignored, per u
 | a PHOTO of a finished print ("rate / review / roast my print", "how did it come out") | PRINT REVIEW: look at the photo, write review.json per the rubric, render the card, send it, say the one fix | `forge review <photo> --json review.json [--design mold3d/<name>]`, `reference/print-review.md` |
 | change a DOWNLOAD (text, keychain loop, magnets, thicker walls, scale to a head, flat bottom, mirror, clean first layer) | REMIX | `forge remix <stl> text|keychain|magnets|thicken|fit-head|flat|mirror|scale|finish` |
 | slice a design or a download for the printer ("slice it", "gcode", "flash drive") | FLASH-DRIVE | forge gcode <dir|stl> [--drive] |
-| practical thing from the user's numbers (box, keychain, sign, stand, holder, lithophane) | MAKE | `forge make box|keychain|sign|stand|holder|lithophane` |
+| practical thing from the user's numbers (box, keychain, sign, stand, holder, lithophane) | MAKE | `forge make box|keychain|sign|stand|holder|lithophane`. A sign that says "desk sign" / "stand up" / "on my desk" / "free-standing" gets `forge make sign "TEXT" --stand` (plaque leans back on a base, no supports); any other sign stays the flat wall plaque |
 | many copies in one print | PLATE | `forge plate <stl...> --fill` |
 | a famous existing thing (prop, toy, popular device case) | FIND on a model site, then REMIX | web search, `forge split` |
 | original wearable helmet | TEXT3D --helmet | `forge text3d "<style> helmet" --helmet` |
@@ -101,7 +101,7 @@ Last step of every finished design: `$FORGE/bin/forge report mold3d/<name>` (or 
 | Moving parts | <n>, all clear through full motion |
 | Grips / Load / Hardware | <range> / holds <kg> · <MPa> of <allowed> along the layers [R] / <bolts> (only for mounts) |
 | Gaps | <mm> (calibrated on your printer / default — print the Fit Card) |
-| Assumed | <numbers nobody confirmed> (only when `assumed` is set) |
+| Assumed | <numbers nobody confirmed, each in its own unit: kg, N, deg, mm> (only when `assumed` is set) |
 | Print | ~<time> · <grams> g |
 | Past prints | <one lesson from this printer's past print reviews> (only when `past_prints` is set) |
 | Watch for | <top 1-2 issues in plain English> |
