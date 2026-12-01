@@ -1,0 +1,48 @@
+name: Bug report
+description: Something broke or a print came out wrong
+labels: ["bug"]
+body:
+  - type: input
+    id: printer
+    attributes:
+      label: Printer and slicer
+      placeholder: e.g. Bambu A1, Prusa MK4, Ender 3 with Cura
+    validations:
+      required: true
+  - type: dropdown
+    id: agent
+    attributes:
+      label: Agent
+      options:
+        - Claude Code
+        - Codex
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: prompt
+    attributes:
+      label: Your prompt
+      description: What did you ask for?
+    validations:
+      required: true
+  - type: textarea
+    id: output
+    attributes:
+      label: forge output
+      description: Paste the output or error. REPORT.md or preflight.json helps too.
+      render: shell
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: What did you expect, and what happened?
+      description: A photo of the print is welcome.
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Mold3D version and OS
+      placeholder: e.g. 2.8.0, macOS 15
