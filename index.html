@@ -1,0 +1,538 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mold3D</title>
+<meta name="description" content="Mold3D is free, open-source AI that designs 3D prints that actually work, and checks them before you print. Works in Claude Code and Codex.">
+<meta property="og:title" content="Mold3D">
+<meta property="og:description" content="AI that designs 3D prints that actually work, and checks them before you print.">
+<meta property="og:image" content="images/cyclo11-hero.png">
+<script type="importmap">{"imports":{"three":"./vendor/three.module.min.js","three/addons/":"./vendor/jsm/"}}</script>
+<meta name="color-scheme" content="light">
+<meta name="theme-color" content="#ffffff">
+<style>
+@font-face{font-family:"Hanken Grotesk";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/hanken-grotesk-latin.woff2") format("woff2")}
+@font-face{font-family:"Red Hat Mono";font-style:normal;font-weight:100 900;font-display:swap;src:url("fonts/red-hat-mono-latin.woff2") format("woff2")}
+:root{
+  --bg:#fff; --soft:#f5f5f7; --ink:#0b0b0c; --mute:#5b5b61; --line:#e3e3e6;
+  --accent:#ff4a00; --accent-ink:#b83200; --tan:#e2dbcc; --tan-ink:#4a4438;
+  --sans:"Hanken Grotesk",ui-sans-serif,-apple-system,"Helvetica Neue",Arial,sans-serif;
+  --mono:"Red Hat Mono",ui-monospace,"SF Mono",Menlo,monospace;
+  --ease:cubic-bezier(.16,1,.3,1);
+  --gut:clamp(20px,4.4vw,72px);
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%;color-scheme:light;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:400 1.125rem/1.6 var(--sans);-webkit-font-smoothing:antialiased;overflow-x:hidden}
+img{display:block;max-width:100%;height:auto}
+a{color:inherit;text-underline-offset:3px}
+p{margin:0}
+h1,h2,h3{margin:0;font-weight:600;letter-spacing:-.04em;line-height:1.02;text-wrap:balance}
+::selection{background:var(--ink);color:#fff}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px;border-radius:4px}
+.skip{position:absolute;left:-999px;top:8px;background:var(--ink);color:#fff;padding:12px 16px;z-index:99}
+.skip:focus{left:8px}
+.wrap{padding:0 var(--gut);max-width:1480px;margin:0 auto}
+.mono{font-family:var(--mono)}
+small{font-size:max(.5em,.78rem);letter-spacing:0;margin-left:.3em;color:var(--mute);font-weight:400}
+
+/* nav */
+.nav{position:fixed;inset:0 0 auto 0;z-index:20;height:64px;display:flex;align-items:center;justify-content:space-between;padding:0 var(--gut);transition:background .3s,box-shadow .3s}
+.nav.solid{background:#fff;box-shadow:0 1px 0 var(--line)}
+.mark{font-weight:600;font-size:1.15rem;letter-spacing:-.04em;text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
+.mark i{font-style:normal;color:var(--accent-ink)}
+.nav nav{display:flex;gap:6px;align-items:center}
+.nav nav a{min-height:44px;display:inline-flex;align-items:center;padding:0 12px;font-size:.95rem;text-decoration:none;color:var(--mute);transition:color .2s}
+.nav nav a:hover{color:var(--ink)}
+.nav nav a.pill{background:var(--ink);color:#fff;border-radius:99px;padding:0 18px;min-height:38px;margin-left:6px}
+.nav nav a.pill:hover{background:var(--accent-ink);color:#fff}
+@media(max-width:600px){.nav nav a.opt{display:none}}
+
+/* buttons */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:10px;min-height:52px;padding:0 28px;border-radius:99px;font:500 1rem var(--sans);letter-spacing:-.01em;text-decoration:none;cursor:pointer;border:1px solid var(--ink);background:transparent;color:var(--ink);transition:background .2s,color .2s,border-color .2s,transform .2s var(--ease)}
+.btn:hover{background:var(--ink);color:#fff}
+.btn:active{transform:scale(.98)}
+.btn.primary{background:var(--ink);color:#fff}
+.btn.primary:hover{background:var(--accent-ink);border-color:var(--accent-ink)}
+.btn .ar{transition:transform .25s var(--ease)}
+.btn:hover .ar{transform:translateX(3px)}
+.row{display:flex;flex-wrap:wrap;gap:12px}
+
+/* hero track: the part stays pinned while the three steps pass */
+.track{position:relative;height:430vh}
+.pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
+.stage{position:absolute;inset:0;touch-action:pan-y;cursor:grab;z-index:0}
+.stage:active{cursor:grabbing}
+.stage canvas,.stage .fb{position:absolute;inset:0;width:100%;height:100%;display:block}
+.stage .fb{object-fit:contain;padding:22vh 4vw 6vh;transition:opacity .6s}
+.stage.live .fb{opacity:0;pointer-events:none}
+.hero-copy{position:absolute;z-index:2;left:0;right:0;top:clamp(84px,13vh,150px);text-align:center;padding:0 var(--gut);pointer-events:none;transition:opacity .5s var(--ease),transform .7s var(--ease),filter .5s}
+.hero-copy h1{font-size:clamp(2.7rem,7.6vw,7rem);letter-spacing:-.05em;line-height:.96;max-width:11em;margin:0 auto}
+.hero-copy .sub{margin:20px auto 0;max-width:30em;font-size:clamp(1.05rem,1.5vw,1.3rem);line-height:1.45;color:var(--mute)}
+.hero-copy .row{justify-content:center;margin-top:26px}
+.hero-copy .btn{pointer-events:auto}
+.pin.steps-on .hero-copy{opacity:0;transform:translateY(-24px);filter:blur(6px);pointer-events:none}
+.pin.steps-on .hero-copy .btn{pointer-events:none}
+.hint{position:absolute;z-index:2;left:var(--gut);right:var(--gut);bottom:22px;display:flex;justify-content:space-between;gap:16px;font:400 .78rem/1.5 var(--mono);color:var(--mute);pointer-events:none}
+.hint b{color:var(--ink);font-weight:500}
+.hint .r{display:none}
+@media(min-width:760px){.hint .r{display:block}}
+
+.steps{position:absolute;z-index:2;left:var(--gut);right:var(--gut);bottom:clamp(64px,13vh,150px);display:grid;pointer-events:none}
+.ticks{display:flex;gap:8px;margin-bottom:26px;opacity:0;transition:opacity .5s}
+.pin.steps-on .ticks{opacity:1}
+.ticks i{display:block;width:44px;height:3px;background:#d7d7da;border-radius:2px;transition:background .4s,width .5s var(--ease)}
+.step{grid-area:1/1;align-self:end;opacity:0;transform:translateY(26px);filter:blur(8px);transition:opacity .6s var(--ease),transform .8s var(--ease),filter .6s}
+.step.on{opacity:1;transform:none;filter:none}
+.step h2{font-size:clamp(3rem,7.4vw,7rem);letter-spacing:-.05em;line-height:.94}
+.step p{margin-top:20px;max-width:24em;font-size:clamp(1.05rem,1.45vw,1.3rem);line-height:1.5;color:var(--mute)}
+.step q{color:var(--ink);quotes:"\201C" "\201D"}
+@media(max-width:700px){.hero-copy .sub{font-size:1rem}.hero-copy .row{gap:8px}.hero-copy .btn{min-height:48px;padding:0 20px}.hero-copy{top:84px}}
+@media(min-width:900px){.steps{right:auto;width:min(40vw,640px)}}
+
+/* proof */
+.proof{padding:clamp(96px,16vw,220px) 0 clamp(80px,12vw,180px)}
+.proof .big{font-size:clamp(1.7rem,4vw,3.6rem);line-height:1.12;letter-spacing:-.035em;font-weight:500;max-width:19em}
+.proof .big span{color:var(--mute)}
+.proof-grid{display:grid;gap:clamp(36px,5vw,80px);margin-top:clamp(56px,8vw,120px)}
+.media{margin:0}
+.media .gif{border-radius:22px;overflow:hidden;background:#020305}
+.media img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.media figcaption,.fine{font:400 .8rem/1.6 var(--mono);color:var(--mute);margin-top:14px;max-width:62em}
+.nums{margin:0;display:grid}
+.nums div{display:flex;flex-wrap:wrap;align-items:baseline;justify-content:space-between;gap:4px 24px;padding:clamp(16px,2.2vw,28px) 0;border-top:1px solid var(--ink)}
+.nums div:last-child{border-bottom:1px solid var(--ink)}
+.nums dd{margin:0;order:1;font:500 clamp(2.6rem,5.2vw,5rem)/1 var(--mono);letter-spacing:-.06em;font-variant-numeric:tabular-nums}
+.nums dt{order:2;font:400 .85rem/1.4 var(--mono);color:var(--mute);text-align:right}
+@media(min-width:960px){.proof-grid{grid-template-columns:7fr 5fr;align-items:end}}
+
+/* gallery */
+.gallery{background:var(--tan);color:var(--ink);padding:clamp(72px,10vw,140px) 0 clamp(64px,8vw,120px)}
+.gallery h2{font-size:clamp(2.6rem,6.4vw,6rem);letter-spacing:-.05em}
+.head{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:16px 40px;margin-bottom:clamp(36px,5vw,72px)}
+.stamp{font:500 .78rem var(--mono);letter-spacing:.06em;text-transform:uppercase;border:1px solid var(--ink);border-radius:99px;padding:8px 16px}
+.g1{display:grid;gap:3px;background:var(--tan)}
+.g1 figure{position:relative;margin:0;overflow:hidden;background:#05080c;min-height:min(78vw,640px)}
+.g1 img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transition:transform 1.4s var(--ease)}
+.g1 figure:hover img{transform:scale(1.03)}
+.g1 figcaption{position:absolute;left:clamp(16px,2.4vw,36px);bottom:clamp(16px,2.4vw,32px);color:#f2f2ee;font-size:.95rem;line-height:1.4;max-width:22em}
+.g1 figcaption b{display:block;font-size:clamp(1.2rem,2vw,1.7rem);letter-spacing:-.03em;font-weight:600}
+.g1 figcaption span{color:#c9c9c4}
+@media(min-width:900px){.g1{grid-template-columns:7fr 5fr}.g1 figure{min-height:min(48vw,780px)}}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:clamp(36px,6vw,90px)}
+.g2 figure{margin:0}
+.g2 img{width:100%;aspect-ratio:4/3;object-fit:cover}
+.g2 figcaption{padding-top:8px;font-size:.92rem;line-height:1.4;color:var(--tan-ink)}
+.g2 figcaption b{display:block;color:var(--ink);font-weight:600;letter-spacing:-.02em;font-size:1.02rem}
+@media(min-width:900px){.g2{grid-template-columns:repeat(4,1fr);gap:20px}}
+
+/* install */
+.install{padding:clamp(96px,14vw,200px) 0}
+.install-grid{display:grid;gap:clamp(32px,5vw,80px)}
+.install h2{font-size:clamp(3rem,8vw,7.5rem);letter-spacing:-.055em;line-height:.94}
+.needs{color:var(--mute);margin-bottom:24px;max-width:34em}
+.code{background:var(--ink);color:#f3f3f1;border-radius:18px;padding:22px 22px 20px}
+.code pre{margin:0 0 16px;white-space:pre-wrap;word-break:break-word;font:400 .95rem/1.7 var(--mono)}
+.code pre::before{content:"$ ";color:#ff7a3d}
+.copy{min-height:44px;min-width:104px;padding:0 20px;border-radius:99px;border:1px solid #6d6d72;background:transparent;color:#f3f3f1;font:500 .85rem var(--mono);cursor:pointer;transition:background .2s,color .2s,border-color .2s}
+.copy:hover{background:#f3f3f1;color:var(--ink);border-color:#f3f3f1}
+.copy.done{background:var(--accent);border-color:var(--accent);color:var(--ink)}
+.after{margin-top:22px;max-width:34em}
+code.i{font:500 .88em var(--mono);background:var(--soft);border:1px solid var(--line);padding:2px 7px;border-radius:6px;word-break:break-word}
+.alt{margin-top:26px;border-top:1px solid var(--line);padding-top:6px}
+.alt summary{list-style:none;cursor:pointer;min-height:52px;display:flex;align-items:center;justify-content:space-between;font-weight:500;letter-spacing:-.01em}
+.alt summary::-webkit-details-marker{display:none}
+.alt summary::after{content:"";width:10px;height:10px;border:solid var(--ink);border-width:0 1.6px 1.6px 0;transform:rotate(45deg) translateY(-3px);transition:transform .3s var(--ease)}
+.alt[open] summary::after{transform:rotate(-135deg)}
+.alt p{margin:0 0 14px;color:var(--mute)}
+@media(min-width:960px){.install-grid{grid-template-columns:5fr 6fr;align-items:end}}
+
+/* phone */
+.phone{background:var(--soft);padding:clamp(72px,10vw,150px) 0;text-align:center}
+.phone h2{font-size:clamp(2.4rem,6vw,5.2rem);letter-spacing:-.05em;max-width:11em;margin:0 auto}
+.phone p.lead{margin:18px auto 0;max-width:28em;color:var(--mute)}
+.phone .cta{max-width:520px;margin:34px auto 0;display:grid;gap:12px}
+.phone .btn.big{min-height:64px;font-size:1.1rem}
+.phone .row .btn{flex:1 1 180px}
+.phone .fine{margin:18px auto 0;max-width:34em}
+
+/* faq */
+.faq{padding:clamp(72px,10vw,150px) 0}
+.faq-grid{display:grid;gap:28px}
+.faq h2{font-size:clamp(2.2rem,4.6vw,4rem);letter-spacing:-.05em}
+.faq details{border-top:1px solid var(--line)}
+.faq details:last-child{border-bottom:1px solid var(--line)}
+.faq summary{list-style:none;cursor:pointer;min-height:68px;padding:14px 48px 14px 0;font:500 1.2rem/1.3 var(--sans);letter-spacing:-.02em;position:relative;display:flex;align-items:center}
+.faq summary::-webkit-details-marker{display:none}
+.faq summary::before,.faq summary::after{content:"";position:absolute;right:6px;top:50%;width:14px;height:1.6px;background:var(--ink);transition:transform .3s var(--ease)}
+.faq summary::after{transform:rotate(90deg)}
+.faq details[open] summary::after{transform:rotate(0)}
+.faq details p{color:var(--mute);max-width:38em;padding:0 0 22px}
+@media(min-width:900px){.faq-grid{grid-template-columns:5fr 6fr}}
+
+footer{border-top:1px solid var(--line);padding:26px 0 56px;font:400 .85rem var(--mono);color:var(--mute)}
+footer .wrap{display:flex;flex-wrap:wrap;gap:6px 28px;justify-content:space-between;align-items:center}
+footer a{display:inline-flex;align-items:center;min-height:44px;color:var(--ink)}
+
+/* motion */
+.js-rv .rv{opacity:0;transform:translateY(34px);filter:blur(6px);transition:opacity 1s var(--ease),transform 1.1s var(--ease),filter .8s var(--ease);transition-delay:var(--d,0s)}
+.js-rv .rv.in{opacity:1;transform:none;filter:none}
+@media(prefers-reduced-motion:reduce){
+  html{scroll-behavior:auto}
+  .track{height:auto}
+  .pin{position:relative;height:auto;min-height:100svh;overflow:visible}
+  .stage{position:relative;height:60svh}
+  .hero-copy,.steps{position:relative;top:auto;bottom:auto;left:auto;right:auto;transition:none}
+  .hero-copy{padding-top:96px}
+  .steps{width:auto;padding:24px var(--gut) 48px;gap:36px}
+  .step{opacity:1;transform:none;filter:none;grid-area:auto}
+  .ticks{display:none}
+  .pin.steps-on .hero-copy{opacity:1;transform:none;filter:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#install">Skip to install</a>
+
+<header class="nav" id="nav">
+  <a class="mark" href="#top">Mold<i>3D</i></a>
+  <nav aria-label="Page">
+    <a class="opt" href="#plates">Gallery</a>
+    <a class="opt" href="https://github.com/marklkasdorf-del/mold3d" rel="noopener">GitHub</a>
+    <a class="pill" href="#install">Install</a>
+  </nav>
+</header>
+
+<main>
+<section class="track" id="top" aria-label="Mold3D">
+  <div class="pin" id="pin">
+    <div class="stage" id="stage" role="img" aria-label="Interactive 3D view of the click fidget: a plug and a socket, laid out as on the print plate. Drag to rotate.">
+      <img class="fb" src="models/click-fallback.png" width="1118" height="561" alt="Still render of the click fidget plug and socket made from the real STL files">
+    </div>
+
+    <div class="hero-copy">
+      <h1>3D prints that actually work.</h1>
+      <p class="sub">Mold3D is free, open-source AI that designs the part and checks it on screen before you print.</p>
+      <div class="row">
+        <a class="btn primary" href="#install">Install on your laptop <svg class="ar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+        <a class="btn" href="https://github.com/marklkasdorf-del/mold3d" rel="noopener">Star on GitHub</a>
+      </div>
+    </div>
+
+    <div class="steps" id="steps">
+      <div class="ticks" aria-hidden="true"><i></i><i></i><i></i></div>
+      <div class="step"><h2>Say it.</h2><p>Describe the part in a sentence. <q>A wall mount for a 38 mm sensor.</q> <q>A box with a sliding lid.</q></p></div>
+      <div class="step"><h2>It designs it.</h2><p>It writes real CAD code and builds the part to your numbers.</p></div>
+      <div class="step"><h2>It checks it.</h2><p>Gaps that fuse shut, moving parts that jam, supports that weld things together, parts that tip over. Found on screen, not on your bed.</p></div>
+    </div>
+
+    <div class="hint" aria-label="Measured from the loaded files">
+      <span><b>The real file, live.</b> Drag to turn it.</span>
+      <span class="r">Plug <span id="ro-plug">55.0 x 17.5 x 19.0<small>mm</small></span> &nbsp;/&nbsp; Socket <span id="ro-sock">19.0 x 14.5 x 33.0<small>mm</small></span> &nbsp;/&nbsp; <span id="ro-tri">13,104</span> triangles</span>
+    </div>
+  </div>
+</section>
+
+<section class="proof" id="proof" aria-labelledby="proof-h">
+  <div class="wrap">
+    <h2 class="big rv" id="proof-h">I built this after my first gearbox print was ruined by slicer auto-supports. <span>Now it checks for that before you print.</span></h2>
+    <div class="proof-grid">
+      <figure class="media rv">
+        <div class="gif"><img src="images/cyclo11-motion.gif" width="640" height="480" loading="lazy" alt="Animation of a print-in-place cycloidal gearbox turning one full input turn, with measured ratio and backlash numbers overlaid"></div>
+        <figcaption>CYCLO-11 gearbox, one full input turn. A render, not a photo. 86 x 86 x 24 mm, 4 bodies on one plate, thinnest wall 2.4 mm. Numbers from the tool output in the repo README. Checked in geometry, not yet on real plastic.</figcaption>
+      </figure>
+      <dl class="nums rv">
+        <div><dd><span class="cu" data-to="-10.9998" data-dec="4">-10.9998</span><small>: 1</small></dd><dt>Measured ratio</dt></div>
+        <div><dd><span class="cu" data-to="2.10" data-dec="2">2.10</span><small>deg</small></dd><dt>Backlash</dt></div>
+        <div><dd><span class="cu" data-to="0.300" data-dec="3">0.300</span><small>mm</small></dd><dt>Tightest gap</dt></div>
+        <div><dd><span class="cu" data-to="0" data-dec="3">0.000</span><small>mm<sup>3</sup></small></dd><dt>Overlaps in full sweep</dt></div>
+      </dl>
+    </div>
+  </div>
+</section>
+
+<section class="gallery" id="plates" aria-labelledby="gal-h">
+  <div class="wrap head">
+    <h2 id="gal-h" class="rv">Things it has made.</h2>
+    <p class="stamp rv">Renders. Real print photos coming soon.</p>
+  </div>
+  <!-- To add real print photos: copy the photo into images/ and add another figure below, or swap a src. Keep alt text and a one-line caption. -->
+  <div class="g1">
+    <figure><img src="images/cyclo11-hero.png" width="2000" height="1500" alt="Render of CYCLO-11: graphite housing with an orange cycloid disc visible through a gap in the top"><figcaption><b>CYCLO-11 gearbox</b><span>Print-in-place, 11:1, measured from the geometry. Render.</span></figcaption></figure>
+    <figure><img loading="lazy" src="images/cyclo11-cutaway.png" width="1600" height="1200" alt="Cross-section render of CYCLO-11 showing the cam, disc lobes and carrier pins inside"><figcaption><b>Inside it</b><span>A section through the pin axis. Render.</span></figcaption></figure>
+  </div>
+  <div class="wrap">
+    <div class="g2">
+      <figure class="rv"><img loading="lazy" src="images/gyro.png" width="720" height="540" alt="Render of a gyroscope made of nested rings"><figcaption><b>Gyroscope</b>Nested rings, swept through full motion first. Render.</figcaption></figure>
+      <figure class="rv" style="--d:.08s"><img loading="lazy" src="images/planetary.png" width="720" height="540" alt="Render of a print-in-place planetary gear fidget"><figcaption><b>Planetary gears</b>A print-in-place fidget. Render.</figcaption></figure>
+      <figure class="rv" style="--d:.16s"><img loading="lazy" src="images/balisong.png" width="720" height="540" alt="Render of a balisong trainer"><figcaption><b>Balisong trainer</b>A verified moving mechanism. Render.</figcaption></figure>
+      <figure class="rv" style="--d:.24s"><img loading="lazy" src="images/gecko-flexi.png" width="720" height="540" alt="Render of an articulated gecko, one color per segment"><figcaption><b>Flexi gecko</b>A creature turned into an articulated print. Render.</figcaption></figure>
+    </div>
+  </div>
+</section>
+
+<section class="install" id="install" aria-labelledby="install-h">
+  <div class="wrap install-grid">
+    <h2 id="install-h" class="rv">Paste one line.</h2>
+    <div class="rv" style="--d:.1s">
+      <p class="needs">Needs a Mac or Linux terminal, Claude Code or Codex, and any 3D printer. About 3 minutes. Free, open source (MIT), runs on your machine.</p>
+<div class="code">
+  <pre id="c1">curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash</pre>
+  <button class="copy" type="button" data-target="c1">Copy</button>
+</div>
+<p class="after">Paste it into Terminal and press Enter. It asks one question: which printer you have. Then open a new tab, type <code class="i">claude</code>, then <code class="i">/mold3d a phone stand for my iPhone</code>.</p>
+<details class="alt">
+  <summary>Rather let your AI do it?</summary>
+  <p>Open Claude Code or Codex, paste this and let it run.</p>
+  <div class="code">
+    <pre id="c2">Install Mold3D for me: run `curl -fsSL https://raw.githubusercontent.com/marklkasdorf-del/mold3d/main/install.sh | bash`, pick my printer if it asks, then tell me what it printed at the end.</pre>
+    <button class="copy" type="button" data-target="c2">Copy</button>
+  </div>
+</details>
+    </div>
+  </div>
+</section>
+
+<section class="phone" aria-labelledby="phone-h">
+  <div class="wrap">
+    <h2 id="phone-h" class="rv">On your phone right now?</h2>
+    <p class="lead rv">Installing happens on a laptop. Send yourself the link and do it later.</p>
+    <div class="cta rv">
+      <a class="btn primary big" href="mailto:?subject=Mold3D%20-%20install%20on%20my%20laptop&amp;body=Install%20Mold3D%20on%20my%20laptop%3A%0A%0AGitHub%3A%20https%3A%2F%2Fgithub.com%2Fmarklkasdorf-del%2Fmold3d%0A%0APaste%20this%20into%20Terminal%20(Mac%20or%20Linux)%3A%0Acurl%20-fsSL%20https%3A%2F%2Fraw.githubusercontent.com%2Fmarklkasdorf-del%2Fmold3d%2Fmain%2Finstall.sh%20%7C%20bash%0A">Email me the install link <svg class="ar" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.6"/></svg></a>
+<div class="row">
+  <button class="btn" type="button" id="copylink">Copy link</button>
+  <a class="btn" href="https://github.com/marklkasdorf-del/mold3d" rel="noopener">Star on GitHub</a>
+</div>
+<p class="fine">Your email app opens with the message ready. You type your own address. This page collects nothing.</p>
+    </div>
+  </div>
+</section>
+
+<section class="faq" aria-labelledby="faq-h">
+  <div class="wrap faq-grid">
+    <h2 id="faq-h">Short answers.</h2>
+    <div>
+      <details><summary>Is it free?</summary><p>Yes. MIT license, and it runs on your machine. You do need Claude Code or Codex to run it.</p></details>
+<details><summary>What printers does it work with?</summary><p>It is printer-agnostic. Bed size, nozzle and layer height live in a small config, and the installer asks which printer you have. Slicing happens in your own slicer.</p></details>
+<details><summary>Do I need to know CAD?</summary><p>No. You describe the part in plain words. Mold3D writes the design and checks the numbers.</p></details>
+<details><summary>Is the installer safe?</summary><p>It is a readable shell script, so you can look before you run it: <a href="https://github.com/marklkasdorf-del/mold3d/blob/main/install.sh" rel="noopener">install.sh on GitHub</a>.</p></details>
+<details><summary>What's Moldy?</summary><p>Moldy is the gremlin who lives in your printer. It is the voice Mold3D talks in: plastic-obsessed, roasts bad ideas (never you), and will help you pick something to print if you say "I'm bored". Want it plain? Say "plain mode".</p></details>
+    </div>
+  </div>
+</section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Built by Mark Kasdorf, 15.</span>
+    <a href="https://github.com/marklkasdorf-del/mold3d" rel="noopener">github.com/marklkasdorf-del/mold3d</a>
+  </div>
+</footer>
+
+<script>
+(function(){
+  var URL_="https://github.com/marklkasdorf-del/mold3d";
+  var de=document.documentElement;
+  var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  function copy(text,btn){
+    function ok(){var o=btn.textContent;btn.textContent="Copied";btn.classList.add("done");setTimeout(function(){btn.textContent=o;btn.classList.remove("done")},1800)}
+    function fallback(){
+      var t=document.createElement("textarea");t.value=text;t.setAttribute("readonly","");t.style.position="fixed";t.style.opacity="0";
+      document.body.appendChild(t);t.select();t.setSelectionRange(0,99999);
+      try{document.execCommand("copy");ok()}catch(e){}
+      document.body.removeChild(t);
+    }
+    if(navigator.clipboard&&window.isSecureContext){navigator.clipboard.writeText(text).then(ok,fallback)}else{fallback()}
+  }
+  Array.prototype.forEach.call(document.querySelectorAll(".copy"),function(b){
+    b.addEventListener("click",function(){copy(document.getElementById(b.dataset.target).textContent,b)});
+  });
+  var cl=document.getElementById("copylink");
+  if(cl)cl.addEventListener("click",function(){copy(URL_,cl)});
+
+  // scroll reveals and number count-up, off for reduced motion
+  if(!("IntersectionObserver" in window)||reduce)return;
+  de.classList.add("js-rv");
+  function ease(t){return t>=1?1:1-Math.pow(2,-10*t)}
+  function count(el){
+    var to=parseFloat(el.dataset.to),dec=+el.dataset.dec||0,t0=null,dur=1500;
+    function step(ts){
+      if(t0===null)t0=ts;var p=Math.min(1,(ts-t0)/dur);
+      el.textContent=(to*ease(p)).toFixed(dec);
+      if(p<1)requestAnimationFrame(step);else el.textContent=to.toFixed(dec);
+    }
+    el.textContent=(0).toFixed(dec);requestAnimationFrame(step);
+  }
+  var io=new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      if(!e.isIntersecting)return;
+      e.target.classList.add("in");
+      Array.prototype.forEach.call(e.target.querySelectorAll(".cu"),count);
+      if(e.target.classList.contains("cu"))count(e.target);
+      io.unobserve(e.target);
+    });
+  },{threshold:.15,rootMargin:"0px 0px -6% 0px"});
+  Array.prototype.forEach.call(document.querySelectorAll(".rv"),function(el){io.observe(el)});
+})();
+</script>
+<script>
+(function(){
+  var track=document.getElementById("top"),pin=document.getElementById("pin"),nav=document.getElementById("nav");
+  var steps=[].slice.call(document.querySelectorAll(".step")),ticks=[].slice.call(document.querySelectorAll(".ticks i"));
+  var reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  var P=0,idx=-1;
+  function sm(x){x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)}
+  function onScroll(){
+    var r=track.getBoundingClientRect(),span=Math.max(1,r.height-innerHeight);
+    P=Math.max(0,Math.min(1,-r.top/span));
+    nav.classList.toggle("solid",scrollY>innerHeight*.6&&r.bottom<0);
+    if(reduce)return;
+    pin.classList.toggle("steps-on",P>.1);
+    var i=P<.1?-1:P<.4?0:P<.68?1:2;
+    if(i!==idx){idx=i;steps.forEach(function(s,k){s.classList.toggle("on",k===i)});ticks.forEach(function(t,k){t.style.background=k<=i?"#0b0b0c":"";t.style.width=k===i?"72px":""})}
+  }
+  addEventListener("scroll",onScroll,{passive:true});addEventListener("resize",onScroll);onScroll();
+  window.MOLD={stage:"stage",fill:.98,fillPortrait:1.02,spin:.8,shadowOp:.2,envFront:1.3,envTop:9,rough:.36,
+    colors:{body:0x2a2c31,sock:0x2a2c31,btn:0xff4a00,txt:0xf2f2ee},
+    tick:function(T,M,w){
+      var desk=w>900,e=reduce?0:sm(P/.16);
+      T.rot=reduce?0:P*Math.PI*1.4;
+      T.sx=e*(desk?.2:0);
+      T.sy=desk?(.2-e*.2):(.24-e*.38);
+      T.zoom=1-e*(desk?.14:.05);
+      if(reduce){T.sx=0;T.sy=0;T.zoom=1}
+    }};
+})();
+</script>
+<script type="module">
+const O=window.MOLD||{};
+const stage=document.getElementById(O.stage||"stage");
+function ok3d(){try{const c=document.createElement("canvas");return !!(window.WebGLRenderingContext&&(c.getContext("webgl2")||c.getContext("webgl")))}catch(e){return false}}
+async function boot(){
+  if(!ok3d())return;
+  const THREE=await import("three");
+  const {STLLoader}=await import("three/addons/STLLoader.js");
+  const {OrbitControls}=await import("three/addons/OrbitControls.js");
+  const reduce=matchMedia("(prefers-reduced-motion:reduce)").matches;
+  const r=new THREE.WebGLRenderer({antialias:true,alpha:true,powerPreference:"high-performance"});
+  r.setPixelRatio(Math.min(devicePixelRatio||1,innerWidth<700?1.75:2));
+  r.setClearColor(0x000000,0);
+  r.toneMapping=THREE.NeutralToneMapping;r.toneMappingExposure=O.exposure||1;
+  r.shadowMap.enabled=O.shadow!==false;r.shadowMap.type=THREE.PCFSoftShadowMap;
+  const scene=new THREE.Scene();
+  // studio environment: a few soft boxes baked to a reflection map
+  const pm=new THREE.PMREMGenerator(r);
+  const es=new THREE.Scene();es.background=new THREE.Color(O.envBase||0x8c8c8c);
+  const sb=(w,h,d,x,y,z,i)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),new THREE.MeshBasicMaterial({color:new THREE.Color(i,i,i)}));m.position.set(x,y,z);es.add(m)};
+  sb(30,1,30,0,16,0,O.envTop||7);sb(1,14,22,-17,4,2,O.envSide||4);sb(1,10,18,17,3,-4,O.envSide||4);sb(26,8,1,0,2,-18,2.5);sb(40,1,40,0,-16,0,.6);sb(30,12,1,0,3,19,O.envFront||3.4);
+  scene.environment=pm.fromScene(es,.03).texture;scene.environmentIntensity=O.envI||1;
+  const cam=new THREE.PerspectiveCamera(O.fov||26,1,1,1000);
+  const key=new THREE.DirectionalLight(0xffffff,O.keyI||1.6);key.position.set(60,120,50);
+  key.castShadow=O.shadow!==false;key.shadow.mapSize.set(1024,1024);key.shadow.bias=-.0004;key.shadow.radius=6;key.shadow.normalBias=.2;
+  scene.add(key);
+  const L=new STLLoader();
+  const load=u=>new Promise((res,rej)=>L.load(u,res,undefined,rej));
+  const [body,btn,txt,sock]=await Promise.all(["plug-body","plug-button","plug-text"].map(n=>load("models/click-"+n+".stl")).concat([load("models/click-socket.stl")]));
+  // weld vertices that share a position and average normals across soft edges (< crease angle)
+  function smooth(g,deg){
+    const pos=g.attributes.position,n=pos.count,fn=new Float32Array(n*3),map=new Map(),keys=new Array(n);
+    const a=new THREE.Vector3(),b=new THREE.Vector3(),c=new THREE.Vector3();
+    for(let f=0;f<n;f+=3){
+      a.fromBufferAttribute(pos,f);b.fromBufferAttribute(pos,f+1);c.fromBufferAttribute(pos,f+2);
+      c.sub(b);b.sub(a);b.cross(c);b.normalize();
+      for(let k=0;k<3;k++){
+        fn[(f+k)*3]=b.x;fn[(f+k)*3+1]=b.y;fn[(f+k)*3+2]=b.z;
+        const kk=Math.round(pos.getX(f+k)*500)+"_"+Math.round(pos.getY(f+k)*500)+"_"+Math.round(pos.getZ(f+k)*500);
+        keys[f+k]=kk;let l=map.get(kk);if(!l){l=[];map.set(kk,l)}l.push(f);
+      }
+    }
+    const out=new Float32Array(n*3),cs=Math.cos(deg*Math.PI/180);
+    for(let i=0;i<n;i++){
+      const ax=fn[i*3],ay=fn[i*3+1],az=fn[i*3+2];let sx=0,sy=0,sz=0;
+      for(const f of map.get(keys[i])){
+        const bx=fn[f*3],by=fn[f*3+1],bz=fn[f*3+2];
+        if(ax*bx+ay*by+az*bz>=cs){sx+=bx;sy+=by;sz+=bz}
+      }
+      const l=Math.hypot(sx,sy,sz)||1;out[i*3]=sx/l;out[i*3+1]=sy/l;out[i*3+2]=sz/l;
+    }
+    g.setAttribute("normal",new THREE.BufferAttribute(out,3));
+  }
+  [body,btn,txt,sock].forEach(g=>smooth(g,O.crease||40));
+  const C=Object.assign({body:0x2a2c30,btn:0xff4a00,txt:0xf2f2ee,sock:0x2a2c30},O.colors||{});
+  const mk=(c,ro,cc)=>new THREE.MeshPhysicalMaterial({color:c,roughness:ro,metalness:O.metal||0,clearcoat:cc,clearcoatRoughness:.3});
+  const mBody=mk(C.body,O.rough||.42,O.clear||.5),mBtn=mk(C.btn,.4,.4),mTxt=mk(C.txt,.5,0),mSock=mk(C.sock,O.rough||.42,O.clear||.5);
+  const holder=new THREE.Group(),plate=new THREE.Group(),plug=new THREE.Group();
+  const add=(grp,g,m)=>{const me=new THREE.Mesh(g,m);me.castShadow=true;me.receiveShadow=true;grp.add(me);
+    if(O.edges){const e=new THREE.LineSegments(new THREE.EdgesGeometry(g,30),new THREE.LineBasicMaterial({color:O.edges,transparent:true,opacity:O.edgeOp||.5}));grp.add(e)}return me};
+  add(plug,body,mBody);add(plug,btn,mBtn);add(plug,txt,mTxt);
+  const socket=new THREE.Group();add(socket,sock,mSock);socket.position.set(69,0,0);
+  plate.add(plug,socket);plate.rotation.x=-Math.PI/2;
+  holder.add(plate);scene.add(holder);
+  const box=new THREE.Box3().setFromObject(holder);
+  plate.position.sub(box.getCenter(new THREE.Vector3()));
+  const size=box.getSize(new THREE.Vector3());
+  const rad=size.length()/2;
+  // ground catcher for the soft contact shadow
+  if(O.shadow!==false){
+    const g=new THREE.Mesh(new THREE.PlaneGeometry(rad*8,rad*8),new THREE.ShadowMaterial({opacity:O.shadowOp||.16}));
+    g.rotation.x=-Math.PI/2;g.position.y=-size.y/2-.2;g.receiveShadow=true;scene.add(g);
+    const sc=key.shadow.camera;sc.left=sc.bottom=-rad*1.3;sc.right=sc.top=rad*1.3;sc.near=1;sc.far=rad*8;sc.updateProjectionMatrix();
+  }
+  // live readouts from the real geometry
+  const dims=g=>{g.computeBoundingBox();return g.boundingBox.getSize(new THREE.Vector3())};
+  const pbx=new THREE.Box3();[body,btn,txt].forEach(g=>{g.computeBoundingBox();pbx.union(g.boundingBox)});
+  const pz=pbx.getSize(new THREE.Vector3()),ss=dims(sock),f1=n=>n.toFixed(1);
+  const put=(id,h)=>{const e=document.getElementById(id);if(e)e.innerHTML=h};
+  put("ro-plug",f1(pz.x)+" x "+f1(pz.y)+" x "+f1(pz.z)+"<small>mm</small>");
+  put("ro-sock",f1(ss.x)+" x "+f1(ss.y)+" x "+f1(ss.z)+"<small>mm</small>");
+  put("ro-tri",[body,btn,txt,sock].reduce((a,g)=>a+g.attributes.position.count/3,0).toLocaleString("en-US"));
+
+  r.domElement.setAttribute("aria-hidden","true");
+  stage.appendChild(r.domElement);
+  const ctl=new OrbitControls(cam,r.domElement);
+  ctl.enableDamping=true;ctl.dampingFactor=.07;ctl.enablePan=false;ctl.enableZoom=false;
+  ctl.autoRotate=!reduce;ctl.autoRotateSpeed=O.spin||1.0;
+  ctl.minPolarAngle=.5;ctl.maxPolarAngle=1.62;
+  const S={rot:0,sx:0,sy:0,zoom:1},T={rot:0,sx:0,sy:0,zoom:1};
+  let w=1,h=1,base=1;
+  function fit(){
+    w=stage.clientWidth||1;h=stage.clientHeight||1;
+    r.setSize(w,h,false);cam.aspect=w/h;
+    const vf=cam.fov*Math.PI/180,hf=2*Math.atan(Math.tan(vf/2)*cam.aspect);
+    const fill=(cam.aspect<.9?(O.fillPortrait||1.0):(O.fill||1.0));
+    const dist=rad/Math.sin(Math.min(vf,hf)/2)/fill;
+    const dir=cam.position.length()?cam.position.clone().normalize():new THREE.Vector3(.55,.5,1).normalize();
+    cam.position.copy(dir.multiplyScalar(dist));cam.updateProjectionMatrix();
+  }
+  cam.position.set(.5,.42,1);fit();ctl.update();
+  new ResizeObserver(fit).observe(stage);
+  let visible=true;
+  new IntersectionObserver(e=>{visible=e[0].isIntersecting}).observe(stage);
+  ctl.addEventListener("start",()=>{ctl.autoRotate=false});
+  const M={THREE,holder,plate,socket,plug,cam,ctl,S,T,stage,reduce,size,mats:{mBody,mBtn,mTxt,mSock}};
+  window.__mold=M;
+  let last=performance.now(),first=true;
+  function frame(now){
+    requestAnimationFrame(frame);
+    if(!visible||document.hidden)return;
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(O.tick)O.tick(T,M,w,h);
+    const k=reduce?1:1-Math.exp(-dt*(O.ease||4.5));
+    for(const p in S)S[p]+=(T[p]-S[p])*k;
+    holder.rotation.y=S.rot;
+    cam.zoom=S.zoom;
+    cam.setViewOffset(w,h,-S.sx*w,-S.sy*h,w,h);
+    ctl.update();r.render(scene,cam);
+    if(first){first=false;stage.classList.add("live");window.__moldReady=true}
+  }
+  requestAnimationFrame(frame);
+}
+if("IntersectionObserver" in window){
+  const io=new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){io.disconnect();boot().catch(e=>{console.warn("3D off",e)})}},{rootMargin:"300px"});
+  io.observe(stage);
+}else{boot().catch(()=>{})}
+</script>
+</body>
+</html>
